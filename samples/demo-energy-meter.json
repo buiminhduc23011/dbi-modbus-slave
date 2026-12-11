@@ -1,0 +1,199 @@
+{
+  "schemaVersion": 1,
+  "name": "Demo Energy Meter",
+  "description": "Hai thiết bị mẫu: một energy meter và một PLC nhỏ, dùng cho test master.",
+  "transport": {
+    "type": "tcp",
+    "bindAddress": "0.0.0.0",
+    "port": 502,
+    "maxClients": 32,
+    "unitIdPolicy": "strict",
+    "keepAlive": true,
+    "idleTimeoutMs": 0
+  },
+  "devices": [
+    {
+      "unitId": 1,
+      "name": "Energy Meter 1",
+      "enabled": true,
+      "description": "Thiết bị đo điện 3 pha mẫu",
+      "areas": {
+        "coils": {
+          "blocks": [
+            { "start": 0, "length": 16, "initial": false, "access": "readWrite" }
+          ]
+        },
+        "discreteInputs": {
+          "blocks": [
+            { "start": 0, "length": 16, "initial": false, "access": "readOnly" }
+          ]
+        },
+        "holdingRegisters": {
+          "blocks": [
+            { "start": 0, "length": 100, "initial": 0, "access": "readWrite" }
+          ]
+        },
+        "inputRegisters": {
+          "blocks": [
+            { "start": 0, "length": 100, "initial": 0, "access": "readOnly" }
+          ]
+        }
+      },
+      "values": [
+        {
+          "area": "holdingRegisters",
+          "address": 0,
+          "name": "Voltage L1",
+          "type": "float32",
+          "wordOrder": "ABCD",
+          "access": "readWrite",
+          "initial": 230.5,
+          "scale": 1.0,
+          "offset": 0.0,
+          "unit": "V",
+          "format": "0.0",
+          "description": "Điện áp pha L1"
+        },
+        {
+          "area": "holdingRegisters",
+          "address": 2,
+          "name": "Current L1",
+          "type": "float32",
+          "wordOrder": "ABCD",
+          "access": "readWrite",
+          "initial": 12.3,
+          "unit": "A",
+          "format": "0.00"
+        },
+        {
+          "area": "holdingRegisters",
+          "address": 4,
+          "name": "Active Power",
+          "type": "float32",
+          "wordOrder": "ABCD",
+          "access": "readWrite",
+          "initial": 2850.0,
+          "unit": "W",
+          "format": "0"
+        },
+        {
+          "area": "holdingRegisters",
+          "address": 10,
+          "name": "Energy Total",
+          "type": "uint32",
+          "wordOrder": "ABCD",
+          "access": "readWrite",
+          "initial": 123456,
+          "unit": "Wh",
+          "format": "0"
+        },
+        {
+          "area": "coils",
+          "address": 0,
+          "name": "Relay Output",
+          "type": "bool",
+          "access": "readWrite",
+          "initial": false
+        }
+      ],
+      "simulation": [
+        {
+          "target": { "area": "holdingRegisters", "address": 0 },
+          "behavior": "sine",
+          "amplitude": 5.0,
+          "offset": 230.0,
+          "periodMs": 10000,
+          "intervalMs": 500
+        },
+        {
+          "target": { "area": "holdingRegisters", "address": 4 },
+          "behavior": "random",
+          "min": 2500.0,
+          "max": 3200.0,
+          "intervalMs": 1000,
+          "seed": 42
+        }
+      ],
+      "faults": [
+        {
+          "functionCode": 4,
+          "addressStart": 50,
+          "addressEnd": 60,
+          "probability": 1.0,
+          "action": "exception",
+          "exceptionCode": 2,
+          "description": "Mô phỏng vùng input register không tồn tại"
+        },
+        {
+          "functionCode": 3,
+          "addressStart": 90,
+          "addressEnd": 99,
+          "probability": 0.2,
+          "action": "delay",
+          "delayMs": 3000,
+          "description": "Thỉnh thoảng chậm 3 giây"
+        }
+      ]
+    },
+    {
+      "unitId": 2,
+      "name": "PLC 1",
+      "enabled": true,
+      "description": "PLC nhỏ với coil và holding register",
+      "areas": {
+        "coils": {
+          "blocks": [
+            { "start": 0, "length": 32, "initial": false, "access": "readWrite" }
+          ]
+        },
+        "discreteInputs": {
+          "blocks": [
+            { "start": 0, "length": 32, "initial": false, "access": "readOnly" }
+          ]
+        },
+        "holdingRegisters": {
+          "blocks": [
+            { "start": 0, "length": 50, "initial": 0, "access": "readWrite" }
+          ]
+        },
+        "inputRegisters": {
+          "blocks": [
+            { "start": 0, "length": 50, "initial": 0, "access": "readOnly" }
+          ]
+        }
+      },
+      "values": [
+        {
+          "area": "holdingRegisters",
+          "address": 0,
+          "name": "Setpoint",
+          "type": "int16",
+          "access": "readWrite",
+          "initial": 100,
+          "unit": "degC"
+        },
+        {
+          "area": "inputRegisters",
+          "address": 0,
+          "name": "Process Value",
+          "type": "int16",
+          "access": "readOnly",
+          "initial": 98,
+          "unit": "degC"
+        }
+      ],
+      "simulation": [
+        {
+          "target": { "area": "inputRegisters", "address": 0 },
+          "behavior": "ramp",
+          "from": 80.0,
+          "to": 120.0,
+          "step": 1.0,
+          "intervalMs": 1000,
+          "loop": true
+        }
+      ],
+      "faults": []
+    }
+  ]
+}

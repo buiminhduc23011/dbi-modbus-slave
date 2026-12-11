@@ -96,6 +96,6 @@ dbi-modbus-slave/
 - **Nền tảng:** Windows 10/11 x64 cho UI; Linux x64 cho Core/CLI
 - **Runtime:** .NET 8
 - **UI:** WinForms .NET 8
-- **Code:** chưa scaffold — bắt đầu ở Phase 0 theo `docs/AGENT-PROMPT.md`
+- **Code:** Phase 0 đã có solution, Core/PDU, conformance tests, WinForms shell, CLI shell và script publish. Chạy `dotnet test` từ thư mục gốc.
 
 > Tài liệu không sao chép mã nguồn hay tài sản của Witte Software; chỉ mô tả hành vi chức năng để triển khai sản phẩm độc lập của DBI.
