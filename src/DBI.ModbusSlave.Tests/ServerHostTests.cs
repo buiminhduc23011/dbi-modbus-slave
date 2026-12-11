@@ -268,6 +268,24 @@ public class ServerHostTests
     }
 
     [Fact]
+    public async Task UnitMapRoutesMappedIds()
+    {
+        var options = TcpOptions();
+        options = options with
+        {
+            UnitPolicy = UnitPolicy.Map,
+            UnitMap = new Dictionary<byte, byte> { [42] = 1 }
+        };
+        await using var host = new ModbusServerHost([Device()], options);
+        host.Start();
+        using var client = await ConnectAsync(host);
+        var stream = client.GetStream();
+        await stream.WriteAsync(Mbap.Encode(9, 42, [3, 0, 0, 0, 1]));
+        byte[] response = await ReadExactAsync(stream, 11);
+        Assert.Equal("0009000000052A03021234", Convert.ToHexString(response));
+    }
+
+    [Fact]
     public async Task StopDisconnectsClientsAndReturnsToStopped()
     {
         var host = new ModbusServerHost([Device()], TcpOptions());

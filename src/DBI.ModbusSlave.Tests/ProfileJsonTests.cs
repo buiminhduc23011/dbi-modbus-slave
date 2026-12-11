@@ -60,6 +60,7 @@ public class ProfileJsonTests
     [InlineData("transport-port", "$.transport.port")]
     [InlineData("transport-bind", "$.transport.bindAddress")]
     [InlineData("transport-policy", "$.transport.unitIdPolicy")]
+    [InlineData("transport-map", "$.transport.unitMap")]
     [InlineData("schema", "$.schemaVersion")]
     [InlineData("duplicate-area", "$.devices[0].areas.HoldingRegisters")]
     public void NullsRangesAndTargetsAreRejectedWithJsonPaths(string problem, string expectedPath)
@@ -87,6 +88,10 @@ public class ProfileJsonTests
             case "transport-port": root["transport"]!["port"] = 70000; break;
             case "transport-bind": root["transport"]!["bindAddress"] = "999.1.1.1"; break;
             case "transport-policy": root["transport"]!["unitIdPolicy"] = "roundrobin"; break;
+            case "transport-map":
+                root["transport"]!["unitIdPolicy"] = "map";
+                root["transport"]!["unitMap"] = JsonNode.Parse("{\"x\":1}");
+                break;
             case "schema": root["schemaVersion"] = 2; break;
             case "duplicate-area": device["areas"]!["HoldingRegisters"] = JsonNode.Parse("{\"blocks\":[]}"); break;
         }

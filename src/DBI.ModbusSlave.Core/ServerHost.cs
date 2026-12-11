@@ -22,6 +22,7 @@ public sealed record ServerOptions
     public byte DefaultUnit { get; init; } = 1;
     public bool ExceptionOnMiss { get; init; }
     public int ResponseDelayMs { get; init; }
+    public IReadOnlyDictionary<byte, byte>? UnitMap { get; init; }
 
     public static TransportKind ParseTransport(string? value)
     {
@@ -127,7 +128,7 @@ public sealed class ModbusServerHost : IAsyncDisposable
     {
         this.options = options ?? new ServerOptions();
         router = new DeviceRouter(devices, this.options.UnitPolicy, this.options.DefaultUnit,
-            map: null, exceptionOnMiss: this.options.ExceptionOnMiss);
+            map: this.options.UnitMap, exceptionOnMiss: this.options.ExceptionOnMiss);
     }
 
     public ServerOptions Options => options;
@@ -143,7 +144,7 @@ public sealed class ModbusServerHost : IAsyncDisposable
     public void ReplaceDevices(IEnumerable<SlaveDevice> devices)
     {
         var replacement = new DeviceRouter(devices, options.UnitPolicy, options.DefaultUnit,
-            map: null, exceptionOnMiss: options.ExceptionOnMiss);
+            map: options.UnitMap, exceptionOnMiss: options.ExceptionOnMiss);
         Interlocked.Exchange(ref router, replacement);
     }
 

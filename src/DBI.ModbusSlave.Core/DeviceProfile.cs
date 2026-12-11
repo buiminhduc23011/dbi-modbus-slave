@@ -24,6 +24,8 @@ public sealed class TransportProfile
     public string UnitIdPolicy { get; set; } = "strict";
     public bool KeepAlive { get; set; } = true;
     public int IdleTimeoutMs { get; set; }
+    /// <summary>Optional map from requested unit ID to served unit ID, used by the map policy. Keys are decimal unit IDs.</summary>
+    public Dictionary<string, int> UnitMap { get; set; } = [];
     [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
 }
 
@@ -180,6 +182,16 @@ public static class ProfileJson
             && !policy.Equals("ignore", StringComparison.OrdinalIgnoreCase)
             && !policy.Equals("map", StringComparison.OrdinalIgnoreCase))
             throw new ProfileValidationException("$.transport.unitIdPolicy", "Unit ID policy must be strict, ignoreUnitId or map.");
+        if (policy.Equals("map", StringComparison.OrdinalIgnoreCase))
+        {
+            if (transport.UnitMap is null)
+                throw new ProfileValidationException("$.transport.unitMap", "Unit map must be an object.");
+            foreach (var (key, value) in transport.UnitMap)
+            {
+                if (!byte.TryParse(key, NumberStyles.Integer, CultureInfo.InvariantCulture, out _) || value is < 0 or > 255)
+                    throw new ProfileValidationException("$.transport.unitMap", $"Invalid unit map entry '{key}'.");
+            }
+        }
         if (kind is TransportKind.Tcp or TransportKind.Udp or TransportKind.RtuOverTcp or TransportKind.RtuOverUdp)
         {
             string bind = (transport.BindAddress ?? "").Trim();

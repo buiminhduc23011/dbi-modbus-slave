@@ -14,12 +14,13 @@
 | Mục | Giá trị |
 |---|---|
 | Phase 0 | DONE — solution, Core PDU, conformance tests, WinForms shell, CLI shell, installer script |
-| `dotnet build` | pass |
-| `dotnet test` | 33 passed, 0 failed |
-| Transport | **chưa có** (không có TcpListener/UdpClient/SerialPort) |
-| UI | chỉ menu File/Help + About + footer; chưa có grid/start-stop |
-| CLI | chỉ in version |
-| JSON/CSV I/O | chưa có |
+| `dotnet build` | pass (0 warnings, 0 errors) |
+| `dotnet test` | 82 passed, 0 failed |
+| Transport | TCP, UDP, RTU-over-TCP, RTU-over-UDP; max clients, idle timeout, port 0, partial read, per-connection ordering |
+| UI | device tree + 4 area grids + direct edit + Start/Stop + status bar + traffic (filter/pause/copy/CSV) + statistics + profile I/O + device manager + connection settings |
+| CLI | chỉ in version (chưa làm A6/B7) |
+| JSON/CSV I/O | profile JSON import/export + validation đầy đủ; CSV register map chưa làm |
+| Simulation/fault | đọc và giữ rule trong profile; engine chạy simulation chưa có (Phase B) |
 
 ## Quy ước
 
@@ -31,15 +32,14 @@
 
 ### Phase A — MVP P0 (làm trước, đúng thứ tự)
 
-- [ ] **A0 — Baseline + bookkeeping**: chạy build/test, cập nhật `docs/modbus-slave-parity-matrix.md` đúng thực tế (P1–P12, D1–D6, B1–B5 đã có code), tạo `docs/HANDOFF.md`.
+- [x] **A0 — Baseline + bookkeeping**: chạy build/test, cập nhật `docs/modbus-slave-parity-matrix.md` đúng thực tế (P1–P12, D1–D6, B1–B5 đã có code), tạo `docs/HANDOFF.md`.
 - [x] **A1 — ValueCodec decode + format**: decode 9 kiểu × 4 word order, round-trip test, format signed/hex/binary.
-- [ ] **A2 — Profile JSON**: model đủ field như `samples/demo-energy-meter.json` (simulation/fault), load/save round-trip, lỗi kèm JSON path.
+- [x] **A2 — Profile JSON**: model đủ field như `samples/demo-energy-meter.json` (simulation/fault), load/save round-trip, lỗi kèm JSON path.
   - [x] A2.1: JSON configuration model, sample round-trip and initial validation.
-  - [ ] A2.2: Complete validation for null/missing fields, value ranges/overlap and initial data; add negative tests and documentation.
-
-- [ ] **A3 — TCP server + RTU-over-TCP**: MBAP, nhiều client, partial read, đúng thứ tự response/connection, max clients, idle timeout, port 0. Test bằng raw TcpClient.
-- [ ] **A4 — ServerHost + stats**: state machine Starting/Running/Stopping/Stopped/Faulted, StartResult, counters, rate.
-- [ ] **A5 — MVP UI**: device tree, grid 4 vùng, sửa trực tiếp, Start/Stop, status bar, traffic tab ring buffer (pause/clear/copy/save).
+  - [x] A2.2: Complete validation for null/missing fields, value ranges/overlap and initial data; negative tests and documentation.
+- [x] **A3 — TCP server + RTU-over-TCP**: MBAP, nhiều client, partial read, đúng thứ tự response/connection, max clients, idle timeout, port 0. Test bằng raw TcpClient (kèm UDP + RTU-over-UDP).
+- [x] **A4 — ServerHost + stats**: state machine Starting/Running/Stopping/Stopped/Faulted, StartResult, counters, rate, traffic record.
+- [x] **A5 — MVP UI**: device tree, grid 4 vùng, sửa trực tiếp, Start/Stop, status bar, traffic tab ring buffer (pause/clear/copy/save), statistics, profile I/O, device manager, connection settings.
 - [ ] **A6 — Workspace + recent**: `.dbislave` lưu atomic + backup, recent.json max 10 dedupe, file hỏng bỏ qua.
 - [ ] **A7 — CSV register map**: import/export UTF-8, invariant culture, lỗi kèm số dòng.
 - [ ] **A8 — Serial RTU + ASCII**: unit filter, CRC/LRC, t1.5/t3.5, RTS, echo removal, broadcast unit 0; test bằng fake stream, không cần phần cứng.
@@ -72,9 +72,9 @@
 
 ## Next
 
-- Bắt đầu **A0**. Lệnh: `dotnet build`, `dotnet test`, `build/agent-check.ps1`.
-- Sau mỗi item: cập nhật file này + commit + sang item kế tiếp trong cùng turn.
-- Item bị chặn: đánh `[!]` + lý do + workaround, rồi **đi tiếp item sau** (không dừng cả run).
+- Bắt đầu **A6** (workspace `.dbislave` + recent/atomic save) hoặc **A7** (CSV register map) hoặc **A8** (serial RTU/ASCII) — thứ tự backlog.
+- Lệnh kiểm tra: `dotnet build DBI.ModbusSlave.sln -c Debug`, `dotnet test DBI.ModbusSlave.sln -c Debug --no-build`, `build/agent-check.ps1`.
+- Smoke UI: `src\DBI.ModbusSlave.App\bin\Debug\net8.0-windows\DBI.ModbusSlave.App.exe --smoke` (exit 0, log tại `%LOCALAPPDATA%\DBI\Modbus Slave\logs\startup.log`).
 
 ## Decisions
 
@@ -82,6 +82,10 @@
 
 - 2026-12-12: TCP unit policy mặc định Strict; unknown unit im lặng, có option ExceptionOnMiss.
 - 2026-12-12: Serial adapter dùng System.IO.Ports ở App/Cli; Core chỉ giữ interface.
+- 2026-12-12: RTU-over-TCP framing đọc theo FC/byte-count và CRC; frame lạ fallback quét CRC có giới hạn 256 byte.
+- 2026-12-12: UI MVP dùng device tree + tab 4 vùng thay MDI; preview giới hạn 4096 address/grid để không treo UI.
+- 2026-12-12: Profile lưu cấu trúc + initial value; giá trị runtime sẽ thuộc workspace (A6), không ghi vào profile.
+- 2026-12-12: `--smoke` trong App dựng MainForm, chạy message loop ngắn và ghi log để kiểm tra khởi động trên CI/desktop ẩn.
 
 ## Handoff log
 
@@ -102,3 +106,9 @@
 - A1 commit: `f5a4685`. Next: A2.
 
 - 2026-12-12 handoff: current item A2.2. A2.1 adds profile models, preservation of extension fields, sample round-trip and path-bearing checks for duplicate units, block overlap/length, unknown area, zero scale and simulation interval. Remaining: robust null/missing-field handling, value mapping and overlap, initial value and transport/fault validation, and further negative tests before A2 can be checked. Files being edited: `src/DBI.ModbusSlave.Core/DeviceProfile.cs`, `src/DBI.ModbusSlave.Tests/ProfileJsonTests.cs`, `docs/PROGRESS.md`. Last verification: `dotnet build DBI.ModbusSlave.sln -c Debug` succeeded (0 warnings, 0 errors); `dotnet test DBI.ModbusSlave.sln -c Debug --no-build` passed 45, failed 0. No known failing command. Exact next command: `Get-Content src/DBI.ModbusSlave.Core/DeviceProfile.cs -Raw` then implement A2.2.
+
+- 2026-12-12 A2.2: full null/range/overlap validation with JSON paths; `ProfileFactory` maps a validated profile to runtime `SlaveDevice` instances; negative tests cover null devices/areas, value mapping, block/value initial ranges, fill pattern, simulation targets, faults, transport and duplicate area. Verification: build 0/0; tests 82 passed, 0 failed. Commit `997efda`.
+
+- 2026-12-12 A3/A4: added `RtuFramer`, `ModbusServerHost` (TCP, UDP, RTU-over-TCP, RTU-over-UDP, state machine, counters, traffic records, max clients, idle timeout, port 0); tests cover round-trip, partial/pipelined requests, unknown unit, exceptions, max clients, idle timeout, RTU framing/broadcast, UDP, invalid MBAP, port conflict recovery and stop. Commit `ce4c438`. Tests 82 pass. Next: A5 UI.
+
+- 2026-12-12 A5: rebuilt WinForms app: demo profile auto-load (embedded sample), device tree, 4 area grids with typed value display/editing and multi-register values, paste, pause, traffic virtual grid with filter/pause/copy/CSV, statistics tab, profile open/save (JSON), recent profiles, connection settings (TCP/UDP/RTU-over-TCP/RTU-over-UDP, unit policy + map), device manager, About/footer, start-failure surfacing, `--smoke` startup check. Verification: build 0/0; tests 82 pass; `DBI.ModbusSlave.App.exe --smoke` exit 0, log shows demo profile (2 devices, 11 tree nodes) and a live TCP read reply `00420000000701030443668000`. Next: A6 workspace or A7 CSV.
