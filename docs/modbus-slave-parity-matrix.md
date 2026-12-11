@@ -6,7 +6,7 @@
 >
 > **Phiên bản:** 0.2 (Draft) — 12/12/2026
 >
-> **Trạng thái:** tất cả mục dưới đây đang là **Chưa làm** cho tới khi scaffold code ở Phase 0.
+> Status: see individual rows; partial means the full requirement is not yet verified.
 >
 > **Bổ sung 0.2:** nhóm B1–B12 (branding, packaging, start failure, recent profiles, dialog/DPI) sau khi rà lại repo `dbi-modbus-poll`.
 
@@ -99,7 +99,7 @@
 | U5 | Trạng thái trực quan | Đèn running, request rate, exception rate, last error | P0 | Chưa làm |
 | U6 | Tìm / goto address | Nhảy nhanh tới địa chỉ, lọc theo tên/giá trị | P1 | Chưa làm |
 | U7 | Copy/paste Excel | Dán nhiều ô, giữ format hiện tại | P1 | Chưa làm |
-| U8 | Format hiển thị | 28 format: signed/unsigned/hex/binary/ASCII, 32/64-bit, float/double, 4 word order | P1 | Chưa làm |
+| U8 | Format hiển thị | 28 format: signed/unsigned/hex/binary/ASCII, 32/64-bit, float/double, 4 word order | P1 | Một phần |
 | U9 | Scaling | Đường thẳng (X1,Y1)-(X2,Y2), precision; chỉ cho 16/32-bit integer | P1 | Chưa làm |
 | U10 | Conditional color | 2 rule + default, 7 toán tử như Witte | P1 | Chưa làm |
 | U11 | Font / address base / 5-6 digit | Tùy chỉnh font, hiển thị PLC base 1, địa chỉ 6 chữ số | P1 | Chưa làm |

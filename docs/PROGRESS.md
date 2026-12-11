@@ -1,0 +1,97 @@
+# PROGRESS — DBI Modbus Slave
+
+> **Đây là file trạng thái để agent resume.** Cập nhật sau mỗi item, không xóa item đã xong.
+> Cập nhật lần cuối: 2026-12-12 (baseline sau Phase 0).
+>
+> **RESUME (paste vào session mới):**
+> `Đọc docs/PROGRESS.md và tiếp tục từ item chưa tick đầu tiên. Không hỏi lại, không dừng giữa đường.`
+>
+> **Kiểm tra tiến độ:** `powershell -ExecutionPolicy Bypass -File build/agent-check.ps1`
+> → exit 1 = còn việc (agent phải tiếp tục), exit 0 = DONE.
+
+## Trạng thái hiện tại
+
+| Mục | Giá trị |
+|---|---|
+| Phase 0 | DONE — solution, Core PDU, conformance tests, WinForms shell, CLI shell, installer script |
+| `dotnet build` | pass |
+| `dotnet test` | 33 passed, 0 failed |
+| Transport | **chưa có** (không có TcpListener/UdpClient/SerialPort) |
+| UI | chỉ menu File/Help + About + footer; chưa có grid/start-stop |
+| CLI | chỉ in version |
+| JSON/CSV I/O | chưa có |
+
+## Quy ước
+
+- `[ ]` chưa xong · `[x]` xong + test pass + docs cập nhật + đã commit · `[!]` blocked (ghi lý do + cách gỡ)
+- Mỗi item chỉ được đánh `[x]` khi: code xong, test xanh, `dotnet build` sạch, parity matrix đã cập nhật, đã commit.
+- Không đánh `[x]` bằng niềm tin; phải dán output lệnh vào Handoff log hoặc commit message.
+
+## Backlog
+
+### Phase A — MVP P0 (làm trước, đúng thứ tự)
+
+- [ ] **A0 — Baseline + bookkeeping**: chạy build/test, cập nhật `docs/modbus-slave-parity-matrix.md` đúng thực tế (P1–P12, D1–D6, B1–B5 đã có code), tạo `docs/HANDOFF.md`.
+- [ ] **A1 — ValueCodec decode + format**: decode 9 kiểu × 4 word order, round-trip test, format signed/hex/binary.
+- [ ] **A2 — Profile JSON**: model đủ field như `samples/demo-energy-meter.json` (simulation/fault), load/save round-trip, lỗi kèm JSON path.
+- [ ] **A3 — TCP server + RTU-over-TCP**: MBAP, nhiều client, partial read, đúng thứ tự response/connection, max clients, idle timeout, port 0. Test bằng raw TcpClient.
+- [ ] **A4 — ServerHost + stats**: state machine Starting/Running/Stopping/Stopped/Faulted, StartResult, counters, rate.
+- [ ] **A5 — MVP UI**: device tree, grid 4 vùng, sửa trực tiếp, Start/Stop, status bar, traffic tab ring buffer (pause/clear/copy/save).
+- [ ] **A6 — Workspace + recent**: `.dbislave` lưu atomic + backup, recent.json max 10 dedupe, file hỏng bỏ qua.
+- [ ] **A7 — CSV register map**: import/export UTF-8, invariant culture, lỗi kèm số dòng.
+- [ ] **A8 — Serial RTU + ASCII**: unit filter, CRC/LRC, t1.5/t3.5, RTS, echo removal, broadcast unit 0; test bằng fake stream, không cần phần cứng.
+- [ ] **A9 — Integration + interop**: test TCP in-process; script pymodbus/mbpoll nếu có, nếu không ghi rõ "skipped + lệnh chạy".
+
+### Phase B — P1 parity (chỉ sau khi Phase A xong)
+
+- [ ] **B1 — FC P1**: 08 diagnostics, 0B, 11, 16, 17, 2B/0E — golden vector + negative test cho từng cái.
+- [ ] **B2 — UDP / RTU-over-UDP / IPv6**: T5, T7, T8.
+- [ ] **B3 — Simulation engine**: S1–S7 (increment, random có seed, ramp/sine/square, toggle, per-cell, write behavior).
+- [ ] **B4 — Fault engine**: F1–F9 (delay async, drop, corrupt, duplicate, disconnect after N, silent, probability, rule engine).
+- [ ] **B5 — Observability**: O3–O6 (filter/pause, log file rotate, latency stats, decode chi tiết).
+- [ ] **B6a — UI format/scale/address base**: U8/U9/U11 (đủ 28 format, scaling, base 1, 6 digit).
+- [ ] **B6b — UI tìm/copy/paste/pause/layout**: U6, U7, U15, U16.
+- [ ] **B6c — Chart/print/help**: U12, U13, U14.
+- [ ] **B7 — CLI headless**: A6 (`run`, `validate`, `export-template`), config JSON, log, exit code; Docker A7.
+- [ ] **B8 — Import/export `.mbs` (best-effort) + auto-save**: A2, A3, A4.
+
+### Phase C — P2 (chỉ làm khi A + B đã DONE, timebox và báo cáo)
+
+- [ ] TLS (T11), REST/gRPC (A8), scenario/assert (A9), record/replay (A10), formula/timeline (S8/S9), template thiết bị (D12), metrics (O7), COM (A5).
+
+### Human-only (agent không tự verify được — ghi vào HANDOFF.md)
+
+- [ ] N4: USB-RS485 thật, timing/RTS/echo.
+- [ ] N3: Modbus Poll (cần license).
+- [ ] N5: 100 device × 50 client × 1000 req/s trong 1 giờ.
+- [ ] N6: soak 24h.
+- [ ] Cài installer trên VM sạch (admin, shortcut, uninstall).
+
+## Next
+
+- Bắt đầu **A0**. Lệnh: `dotnet build`, `dotnet test`, `build/agent-check.ps1`.
+- Sau mỗi item: cập nhật file này + commit + sang item kế tiếp trong cùng turn.
+- Item bị chặn: đánh `[!]` + lý do + workaround, rồi **đi tiếp item sau** (không dừng cả run).
+
+## Decisions
+
+<!-- Agent ghi các quyết định phát sinh trong lúc làm, mỗi dòng 1 ý. -->
+
+- 2026-12-12: TCP unit policy mặc định Strict; unknown unit im lặng, có option ExceptionOnMiss.
+- 2026-12-12: Serial adapter dùng System.IO.Ports ở App/Cli; Core chỉ giữ interface.
+
+## Handoff log
+
+<!-- Agent ghi mỗi lần hết context:
+- Đang ở item:
+- Đã xong:
+- File đang sửa dở:
+- Lệnh tiếp theo:
+- Test đang fail (nếu có):
+-->
+
+- 2026-12-12 baseline: 33 test pass; chưa có transport; next = A0.
+
+- 2026-12-12 A0: commits `02e1a14`, `1f26581`; `dotnet build DBI.ModbusSlave.sln -c Debug`: 0 warnings, 0 errors; `dotnet test DBI.ModbusSlave.sln -c Debug --no-build`: 33 passed, 0 failed. Existing implementation is partial against full matrix rows. Next: A1.
+
+- A1: Decode reverses all four word orders and applies scale/offset; IEEE 754 values convert to decimal with the precision of .NET float/double conversion (non-finite and decimal-overflow values are rejected). `dotnet build DBI.ModbusSlave.sln -c Debug`: 0 warnings, 0 errors; `dotnet test DBI.ModbusSlave.sln -c Debug --no-build`: 39 passed, 0 failed.
