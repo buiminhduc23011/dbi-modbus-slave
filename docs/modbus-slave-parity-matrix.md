@@ -1,5 +1,7 @@
 # Ma trận tính năng — DBI Modbus Slave
 
+> Status updated for the current core and shell; partial means the full requirement is not yet verified.
+
 > **Mục đích:** liệt kê toàn bộ yêu cầu chức năng, ưu tiên và trạng thái để triển khai và nghiệm thu.
 >
 > **Phiên bản:** 0.2 (Draft) — 12/12/2026
@@ -40,18 +42,18 @@
 
 | ID | Tính năng | Hành vi yêu cầu | Ưu tiên | Trạng thái |
 |---|---|---|---|---|
-| P1 | FC01 Read Coils | Quantity 1–2000; byte count `(qty+7)/8`; bit order LSB-first | P0 | Chưa làm |
-| P2 | FC02 Read Discrete Inputs | Quantity 1–2000 | P0 | Chưa làm |
-| P3 | FC03 Read Holding Registers | Quantity 1–125; big-endian từng register | P0 | Chưa làm |
-| P4 | FC04 Read Input Registers | Quantity 1–125 | P0 | Chưa làm |
-| P5 | FC05 Write Single Coil | Chỉ nhận `0x0000`/`0xFF00`; echo request | P0 | Chưa làm |
-| P6 | FC06 Write Single Register | Ghi 1 holding register; echo request | P0 | Chưa làm |
-| P7 | FC0F Write Multiple Coils | Quantity 1–1968; byte count khớp | P0 | Chưa làm |
-| P8 | FC10 Write Multiple Registers | Quantity 1–123; byte count = qty × 2 | P0 | Chưa làm |
-| P9 | Exception 01 Illegal Function | FC không hỗ trợ | P0 | Chưa làm |
-| P10 | Exception 02 Illegal Data Address | Địa chỉ ngoài vùng cấu hình hoặc vượt biên | P0 | Chưa làm |
-| P11 | Exception 03 Illegal Data Value | Quantity/byte count/value không hợp lệ | P0 | Chưa làm |
-| P12 | Exception 04 Server Device Failure | Lỗi nội bộ khi xử lý | P0 | Chưa làm |
+| P1 | FC01 Read Coils | Quantity 1–2000; byte count `(qty+7)/8`; bit order LSB-first | P0 | Một phần |
+| P2 | FC02 Read Discrete Inputs | Quantity 1–2000 | P0 | Một phần |
+| P3 | FC03 Read Holding Registers | Quantity 1–125; big-endian từng register | P0 | Một phần |
+| P4 | FC04 Read Input Registers | Quantity 1–125 | P0 | Một phần |
+| P5 | FC05 Write Single Coil | Chỉ nhận `0x0000`/`0xFF00`; echo request | P0 | Một phần |
+| P6 | FC06 Write Single Register | Ghi 1 holding register; echo request | P0 | Một phần |
+| P7 | FC0F Write Multiple Coils | Quantity 1–1968; byte count khớp | P0 | Một phần |
+| P8 | FC10 Write Multiple Registers | Quantity 1–123; byte count = qty × 2 | P0 | Một phần |
+| P9 | Exception 01 Illegal Function | FC không hỗ trợ | P0 | Một phần |
+| P10 | Exception 02 Illegal Data Address | Địa chỉ ngoài vùng cấu hình hoặc vượt biên | P0 | Một phần |
+| P11 | Exception 03 Illegal Data Value | Quantity/byte count/value không hợp lệ | P0 | Một phần |
+| P12 | Exception 04 Server Device Failure | Lỗi nội bộ khi xử lý | P0 | Một phần |
 | P13 | FC08 Diagnostics | Các subfunction chính: return query, counters, listen-only, clear counters | P1 | Chưa làm |
 | P14 | FC0B Get Comm Event Counter | Trả status word + event count | P1 | Chưa làm |
 | P15 | FC11 Report Server ID | Server ID, run indicator, additional data | P1 | Chưa làm |
@@ -59,8 +61,8 @@
 | P17 | FC17 Read/Write Multiple Registers | Read 1–125, write 1–121; write trước, đọc sau; transaction nhất quán | P1 | Chưa làm |
 | P18 | FC2B/0E Read Device Identification | Conformity 01/02/03; more follows; next object ID; vendor/product/revision | P1 | Chưa làm |
 | P19 | Exception 05/06/0A/0B | Acknowledge, server busy, gateway path/target | P1 | Chưa làm |
-| P20 | Broadcast | Serial unit 0: thực thi write, không response; TCP: cấu hình ignore/pass | P0 | Chưa làm |
-| P21 | Lọc unit ID | Mỗi device một unit ID; unit không khớp thì im lặng (serial) hoặc theo policy (TCP) | P0 | Chưa làm |
+| P20 | Broadcast | Serial unit 0: thực thi write, không response; TCP: cấu hình ignore/pass | P0 | Một phần |
+| P21 | Lọc unit ID | Mỗi device một unit ID; unit không khớp thì im lặng (serial) hoặc theo policy (TCP) | P0 | Một phần |
 | P22 | Counters | Bus message, bus comm error, exception, server message, no-response, NAK, busy, overrun | P1 | Chưa làm |
 | P23 | Malformed frame | CRC/LRC sai: bỏ frame, không exception; PDU quá ngắn: exception phù hợp | P0 | Chưa làm |
 | P24 | Transaction ordering | TCP: response đúng thứ tự request trên từng connection | P0 | Chưa làm |
@@ -71,12 +73,12 @@
 
 | ID | Tính năng | Hành vi yêu cầu | Ưu tiên | Trạng thái |
 |---|---|---|---|---|
-| D1 | Nhiều device | Tối thiểu 100 unit ID, mỗi device bật/tắt độc lập | P0 | Chưa làm |
-| D2 | Bốn vùng dữ liệu riêng | Coils, discrete inputs, holding, input cho từng device | P0 | Chưa làm |
-| D3 | Vùng địa chỉ cấu hình | Start address, length, giá trị mặc định; không bắt buộc 0–65535 | P0 | Chưa làm |
-| D4 | Sparse storage | Chỉ cấp phát vùng đã khai báo; hỗ trợ nhiều block rời | P1 | Chưa làm |
-| D5 | Access policy | Holding/coils read-write; input/discrete read-only từ master; UI vẫn sửa được | P0 | Chưa làm |
-| D6 | Snapshot nhất quán | Đọc nhiều register trong một lock/snapshot; không trả dữ liệu nửa cũ nửa mới | P0 | Chưa làm |
+| D1 | Nhiều device | Tối thiểu 100 unit ID, mỗi device bật/tắt độc lập | P0 | Một phần |
+| D2 | Bốn vùng dữ liệu riêng | Coils, discrete inputs, holding, input cho từng device | P0 | Một phần |
+| D3 | Vùng địa chỉ cấu hình | Start address, length, giá trị mặc định; không bắt buộc 0–65535 | P0 | Một phần |
+| D4 | Sparse storage | Chỉ cấp phát vùng đã khai báo; hỗ trợ nhiều block rời | P1 | Một phần |
+| D5 | Access policy | Holding/coils read-write; input/discrete read-only từ master; UI vẫn sửa được | P0 | Một phần |
+| D6 | Snapshot nhất quán | Đọc nhiều register trong một lock/snapshot; không trả dữ liệu nửa cũ nửa mới | P0 | Một phần |
 | D7 | Write transaction | Ghi nhiều register/coil là một transaction; lỗi giữa chừng không để dữ liệu rác | P1 | Chưa làm |
 | D8 | Giá trị mặc định / fill pattern | Khởi tạo 0, 0xFF, hoặc pattern theo vùng | P1 | Chưa làm |
 | D9 | Giới hạn truy cập theo vùng | Read-only, write-protected, cho phép một phần dải địa chỉ | P1 | Chưa làm |
@@ -179,11 +181,11 @@
 
 | ID | Tính năng | Hành vi yêu cầu | Ưu tiên | Trạng thái |
 |---|---|---|---|---|
-| B1 | Version một nguồn | `Directory.Build.props`; footer/About/title/installer cùng version | P0 | Chưa làm |
-| B2 | Footer website | `v<version> • dbivn.com`; click mở https://dbivn.com/ | P0 | Chưa làm |
-| B3 | About dialog | Product, version, company, runtime, OS, protocol engine, website, copyright; Copy info | P0 | Chưa làm |
-| B4 | App icon | Form, taskbar, About, installer | P1 | Chưa làm |
-| B5 | Dialog layout | Auto-size, scroll, buttons bottom, clamp theo working area | P1 | Chưa làm |
+| B1 | Version một nguồn | `Directory.Build.props`; footer/About/title/installer cùng version | P0 | Một phần |
+| B2 | Footer website | `v<version> • dbivn.com`; click mở https://dbivn.com/ | P0 | Một phần |
+| B3 | About dialog | Product, version, company, runtime, OS, protocol engine, website, copyright; Copy info | P0 | Một phần |
+| B4 | App icon | Form, taskbar, About, installer | P1 | Một phần |
+| B5 | Dialog layout | Auto-size, scroll, buttons bottom, clamp theo working area | P1 | Một phần |
 | B6 | DPI | 1024×768, 150%, 200% không cắt/overlap control | P1 | Chưa làm |
 | B7 | Start failure surfacing | MessageBox một lần + status Faulted; không auto-retry mặc định | P0 | Chưa làm |
 | B8 | State event an toàn | Cập nhật UI cross-thread không exception khi đóng app | P0 | Chưa làm |
