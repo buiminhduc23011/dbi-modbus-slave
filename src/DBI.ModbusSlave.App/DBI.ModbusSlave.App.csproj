@@ -8,6 +8,10 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
+    <ApplicationIcon>App.ico</ApplicationIcon>
+    <Product>DBI Modbus Slave</Product>
+    <Description>Multi-device Modbus server/slave simulator for TCP, UDP, RTU and ASCII.</Description>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
