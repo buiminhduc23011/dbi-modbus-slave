@@ -22,4 +22,7 @@
     <ProjectReference Include="..\DBI.ModbusSlave.Core\DBI.ModbusSlave.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="../../samples/demo-energy-meter.json" Link="demo-energy-meter.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

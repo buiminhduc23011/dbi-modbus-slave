@@ -32,8 +32,11 @@
 ### Phase A — MVP P0 (làm trước, đúng thứ tự)
 
 - [ ] **A0 — Baseline + bookkeeping**: chạy build/test, cập nhật `docs/modbus-slave-parity-matrix.md` đúng thực tế (P1–P12, D1–D6, B1–B5 đã có code), tạo `docs/HANDOFF.md`.
-- [ ] **A1 — ValueCodec decode + format**: decode 9 kiểu × 4 word order, round-trip test, format signed/hex/binary.
+- [x] **A1 — ValueCodec decode + format**: decode 9 kiểu × 4 word order, round-trip test, format signed/hex/binary.
 - [ ] **A2 — Profile JSON**: model đủ field như `samples/demo-energy-meter.json` (simulation/fault), load/save round-trip, lỗi kèm JSON path.
+  - [x] A2.1: JSON configuration model, sample round-trip and initial validation.
+  - [ ] A2.2: Complete validation for null/missing fields, value ranges/overlap and initial data; add negative tests and documentation.
+
 - [ ] **A3 — TCP server + RTU-over-TCP**: MBAP, nhiều client, partial read, đúng thứ tự response/connection, max clients, idle timeout, port 0. Test bằng raw TcpClient.
 - [ ] **A4 — ServerHost + stats**: state machine Starting/Running/Stopping/Stopped/Faulted, StartResult, counters, rate.
 - [ ] **A5 — MVP UI**: device tree, grid 4 vùng, sửa trực tiếp, Start/Stop, status bar, traffic tab ring buffer (pause/clear/copy/save).
@@ -95,3 +98,7 @@
 - 2026-12-12 A0: commits `02e1a14`, `1f26581`; `dotnet build DBI.ModbusSlave.sln -c Debug`: 0 warnings, 0 errors; `dotnet test DBI.ModbusSlave.sln -c Debug --no-build`: 33 passed, 0 failed. Existing implementation is partial against full matrix rows. Next: A1.
 
 - A1: Decode reverses all four word orders and applies scale/offset; IEEE 754 values convert to decimal with the precision of .NET float/double conversion (non-finite and decimal-overflow values are rejected). `dotnet build DBI.ModbusSlave.sln -c Debug`: 0 warnings, 0 errors; `dotnet test DBI.ModbusSlave.sln -c Debug --no-build`: 39 passed, 0 failed.
+
+- A1 commit: `f5a4685`. Next: A2.
+
+- 2026-12-12 handoff: current item A2.2. A2.1 adds profile models, preservation of extension fields, sample round-trip and path-bearing checks for duplicate units, block overlap/length, unknown area, zero scale and simulation interval. Remaining: robust null/missing-field handling, value mapping and overlap, initial value and transport/fault validation, and further negative tests before A2 can be checked. Files being edited: `src/DBI.ModbusSlave.Core/DeviceProfile.cs`, `src/DBI.ModbusSlave.Tests/ProfileJsonTests.cs`, `docs/PROGRESS.md`. Last verification: `dotnet build DBI.ModbusSlave.sln -c Debug` succeeded (0 warnings, 0 errors); `dotnet test DBI.ModbusSlave.sln -c Debug --no-build` passed 45, failed 0. No known failing command. Exact next command: `Get-Content src/DBI.ModbusSlave.Core/DeviceProfile.cs -Raw` then implement A2.2.
