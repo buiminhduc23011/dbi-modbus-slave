@@ -5,16 +5,18 @@ namespace DBI.ModbusSlave.App;
 internal static class RecentFiles
 {
     private const int Limit = 10;
-    private static readonly string FilePath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "DBI", "Modbus Slave", "recent.json");
 
-    public static IReadOnlyList<string> Load()
+    private static string FilePath(string scope) => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "DBI", "Modbus Slave", scope + ".json");
+
+    public static IReadOnlyList<string> Load(string scope = "recent")
     {
         try
         {
-            if (!File.Exists(FilePath)) return [];
-            var files = JsonSerializer.Deserialize<List<string>>(File.ReadAllText(FilePath)) ?? [];
+            string path = FilePath(scope);
+            if (!File.Exists(path)) return [];
+            var files = JsonSerializer.Deserialize<List<string>>(File.ReadAllText(path)) ?? [];
             return files.Where(File.Exists).Take(Limit).ToArray();
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
@@ -23,21 +25,22 @@ internal static class RecentFiles
         }
     }
 
-    public static void Add(string path)
+    public static void Add(string path, string scope = "recent")
     {
-        var files = Load().Where(item => !string.Equals(item, path, StringComparison.OrdinalIgnoreCase)).ToList();
+        var files = Load(scope).Where(item => !string.Equals(item, path, StringComparison.OrdinalIgnoreCase)).ToList();
         files.Insert(0, path);
-        Save(files.Take(Limit));
+        Save(files.Take(Limit), scope);
     }
 
-    public static void Clear() => Save([]);
+    public static void Clear(string scope = "recent") => Save([], scope);
 
-    private static void Save(IEnumerable<string> files)
+    private static void Save(IEnumerable<string> files, string scope)
     {
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(files.ToList(), new JsonSerializerOptions { WriteIndented = true }));
+            string path = FilePath(scope);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, JsonSerializer.Serialize(files.ToList(), new JsonSerializerOptions { WriteIndented = true }));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

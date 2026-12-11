@@ -29,6 +29,7 @@ static class Program
                     Thread.Sleep(25);
                 }
                 Log("Smoke", null, "OK " + form.SmokeSummary());
+                Log("Smoke", null, form.SmokeWorkspace());
                 string roundTrip = form.SmokeRoundTrip();
                 Log("Smoke", roundTrip.Contains("reply=00420000000701030443668000", StringComparison.Ordinal) ? null : new InvalidOperationException("Round-trip failed."), roundTrip);
                 return roundTrip.StartsWith("port=", StringComparison.Ordinal) &&

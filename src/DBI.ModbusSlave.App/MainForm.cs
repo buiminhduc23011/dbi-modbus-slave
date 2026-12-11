@@ -26,7 +26,8 @@ internal sealed partial class MainForm : Form
     private readonly ToolStripMenuItem menuStart = new("&Start") { ShortcutKeys = Keys.F5 };
     private readonly ToolStripMenuItem menuStop = new("S&top") { ShortcutKeys = Keys.Shift | Keys.F5 };
     private readonly ToolStripMenuItem menuPause = new("&Pause refresh") { CheckOnClick = true };
-    private readonly ToolStripMenuItem recentMenu = new("&Recent profiles");
+    private readonly ToolStripMenuItem recentMenu = new("Recent &profiles");
+    private readonly ToolStripMenuItem recentWorkspaceMenu = new("Recent &workspaces");
 
     private readonly TreeView tree = new();
     private readonly TabControl areaTabs = new();
@@ -44,6 +45,7 @@ internal sealed partial class MainForm : Form
 
     private DeviceProfile profile = Samples.CreateBlank("Untitled");
     private string? profilePath;
+    private string? workspacePath;
     private List<SlaveDevice> devices = [];
     private ModbusServerHost? host;
     private SlaveDevice? boundDevice;
@@ -85,15 +87,19 @@ internal sealed partial class MainForm : Form
     private void BuildMenuToolbarAndStatus()
     {
         var file = new ToolStripMenuItem("&File");
-        file.DropDownItems.Add(new ToolStripMenuItem("&New profile", null, (_, _) => _ = NewProfileAsync()) { ShortcutKeys = Keys.Control | Keys.N });
-        file.DropDownItems.Add(new ToolStripMenuItem("&Open profile…", null, (_, _) => _ = OpenProfileAsync()) { ShortcutKeys = Keys.Control | Keys.O });
-        file.DropDownItems.Add(new ToolStripMenuItem("&Save profile", null, (_, _) => SaveProfile(false)) { ShortcutKeys = Keys.Control | Keys.S });
-        file.DropDownItems.Add(new ToolStripMenuItem("Save profile &as…", null, (_, _) => SaveProfile(true)) { ShortcutKeys = Keys.Control | Keys.Shift | Keys.S });
+        file.DropDownItems.Add(new ToolStripMenuItem("&New workspace", null, (_, _) => _ = NewWorkspaceAsync()) { ShortcutKeys = Keys.Control | Keys.N });
+        file.DropDownItems.Add(new ToolStripMenuItem("&Open workspace…", null, (_, _) => _ = OpenWorkspaceAsync()) { ShortcutKeys = Keys.Control | Keys.Shift | Keys.O });
+        file.DropDownItems.Add(new ToolStripMenuItem("&Save workspace", null, (_, _) => SaveWorkspace(false)) { ShortcutKeys = Keys.Control | Keys.S });
+        file.DropDownItems.Add(new ToolStripMenuItem("Save workspace &as…", null, (_, _) => SaveWorkspace(true)) { ShortcutKeys = Keys.Control | Keys.Shift | Keys.S });
+        file.DropDownItems.Add(new ToolStripSeparator());
+        file.DropDownItems.Add(new ToolStripMenuItem("Open &profile…", null, (_, _) => _ = OpenProfileAsync()) { ShortcutKeys = Keys.Control | Keys.O });
+        file.DropDownItems.Add(new ToolStripMenuItem("Save profile (definitions)", null, (_, _) => SaveProfile(false)) { ShortcutKeys = Keys.Control | Keys.Alt | Keys.S });
+        file.DropDownItems.Add(recentWorkspaceMenu);
+        file.DropDownItems.Add(recentMenu);
         file.DropDownItems.Add(new ToolStripSeparator());
         file.DropDownItems.Add(new ToolStripMenuItem("Open &demo profile", null, (_, _) => _ = LoadDemoAsync()));
         file.DropDownItems.Add(new ToolStripMenuItem("&Import register map (CSV)…", null, (_, _) => _ = ImportRegisterMapAsync()));
         file.DropDownItems.Add(new ToolStripMenuItem("&Export register map (CSV)…", null, (_, _) => ExportRegisterMap()));
-        file.DropDownItems.Add(recentMenu);
         file.DropDownItems.Add(new ToolStripSeparator());
         file.DropDownItems.Add(new ToolStripMenuItem("E&xit", null, (_, _) => Close()));
 
@@ -227,7 +233,7 @@ internal sealed partial class MainForm : Form
         }
     }
 
-    private async Task ApplyProfileAsync(DeviceProfile next, string? path, bool restart)
+    private async Task<bool> ApplyProfileAsync(DeviceProfile next, string? path, bool restart)
     {
         bool wasRunning = host?.State == ServerState.Running;
         if (host is not null)
@@ -238,6 +244,7 @@ internal sealed partial class MainForm : Form
         }
         profile = next;
         profilePath = path;
+        bool applied = true;
         try
         {
             devices = ProfileFactory.CreateDevices(profile).ToList();
@@ -247,6 +254,7 @@ internal sealed partial class MainForm : Form
         }
         catch (Exception ex) when (ex is ProfileValidationException or ArgumentException or NotSupportedException or IOException)
         {
+            applied = false;
             devices = [];
             host = null;
             MessageBox.Show(this, ex.Message, "DBI Modbus Slave", MessageBoxButtons.OK, MessageBoxIcon.Error);
@@ -254,7 +262,8 @@ internal sealed partial class MainForm : Form
         RebuildTree();
         UpdateTitle();
         UpdateServerUi();
-        if (restart && wasRunning) StartServer();
+        if (applied && restart && wasRunning) StartServer();
+        return applied;
     }
 
     private static ServerOptions CreateOptions(TransportProfile transport)
@@ -465,7 +474,10 @@ internal sealed partial class MainForm : Form
         try
         {
             DeviceProfile demo = Samples.LoadDemo();
+            workspacePath = null;
+            profilePath = null;
             await ApplyProfileAsync(demo, null, restart: true);
+            UpdateTitle();
             SetHint("Demo profile loaded.");
         }
         catch (Exception ex)
@@ -475,10 +487,77 @@ internal sealed partial class MainForm : Form
         }
     }
 
-    private async Task NewProfileAsync()
+    private async Task NewWorkspaceAsync()
     {
+        workspacePath = null;
+        profilePath = null;
         await ApplyProfileAsync(Samples.CreateBlank("Untitled " + DateTime.Now.ToString("HHmm")), null, restart: true);
-        SetHint("New blank profile created.");
+        UpdateTitle();
+        SetHint("New blank workspace created.");
+    }
+
+    private async Task OpenWorkspaceAsync()
+    {
+        using var dialog = new OpenFileDialog
+        {
+            Filter = "DBI Modbus Slave workspace (*.dbislave)|*.dbislave|All files (*.*)|*.*",
+            Title = "Open DBI Modbus Slave workspace"
+        };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        await LoadWorkspaceFileAsync(dialog.FileName);
+    }
+
+    private async Task LoadWorkspaceFileAsync(string path)
+    {
+        try
+        {
+            WorkspaceDocument document = WorkspaceFile.Load(path);
+            if (!await ApplyProfileAsync(document.Profile, null, restart: true)) return;
+            WorkspaceFile.ApplyData(document, devices);
+            workspacePath = path;
+            RecentFiles.Add(path, "recent-workspaces");
+            RebuildRecentMenu();
+            RestoreSelection(document.Selection);
+            UpdateTitle();
+            SetHint($"Workspace opened: {path}");
+        }
+        catch (Exception ex) when (ex is WorkspaceFormatException or IOException or UnauthorizedAccessException
+                                       or ProfileValidationException or System.Text.Json.JsonException)
+        {
+            MessageBox.Show(this, "Cannot open workspace:\n" + ex.Message, "DBI Modbus Slave",
+                MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private void SaveWorkspace(bool saveAs)
+    {
+        string? path = workspacePath;
+        if (saveAs || string.IsNullOrEmpty(path))
+        {
+            using var dialog = new SaveFileDialog
+            {
+                Filter = "DBI Modbus Slave workspace (*.dbislave)|*.dbislave|All files (*.*)|*.*",
+                FileName = (string.IsNullOrWhiteSpace(profile.Name) ? "modbus-slave" : profile.Name) + ".dbislave",
+                Title = "Save DBI Modbus Slave workspace"
+            };
+            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+            path = dialog.FileName;
+        }
+        try
+        {
+            var (unit, area) = CaptureSelection();
+            WorkspaceFile.Save(path, WorkspaceFile.Capture(profile, devices, unit, area));
+            workspacePath = path;
+            RecentFiles.Add(path, "recent-workspaces");
+            RebuildRecentMenu();
+            UpdateTitle();
+            SetHint($"Workspace saved: {path} (atomic write with .bak backup).");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, "Cannot save workspace:\n" + ex.Message, "DBI Modbus Slave",
+                MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
     }
 
     private async Task OpenProfileAsync()
@@ -497,9 +576,11 @@ internal sealed partial class MainForm : Form
         try
         {
             DeviceProfile loaded = ProfileJson.Load(File.ReadAllText(path, Encoding.UTF8));
+            workspacePath = null;
             await ApplyProfileAsync(loaded, path, restart: true);
             RecentFiles.Add(path);
             RebuildRecentMenu();
+            UpdateTitle();
             SetHint($"Opened {path}.");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ProfileValidationException or System.Text.Json.JsonException)
@@ -542,20 +623,27 @@ internal sealed partial class MainForm : Form
 
     private void RebuildRecentMenu()
     {
-        recentMenu.DropDownItems.Clear();
-        var files = RecentFiles.Load();
+        FillRecentMenu(recentMenu, "recent", "profiles", LoadProfileFileAsync);
+        FillRecentMenu(recentWorkspaceMenu, "recent-workspaces", "workspaces", LoadWorkspaceFileAsync);
+    }
+
+    private static void FillRecentMenu(ToolStripMenuItem menu, string scope, string label, Func<string, Task> open)
+    {
+        menu.DropDownItems.Clear();
+        var files = RecentFiles.Load(scope);
         if (files.Count == 0)
         {
-            recentMenu.DropDownItems.Add(new ToolStripMenuItem("(no recent profiles)") { Enabled = false });
+            menu.DropDownItems.Add(new ToolStripMenuItem($"(no recent {label})") { Enabled = false });
             return;
         }
         foreach (string file in files)
-            recentMenu.DropDownItems.Add(new ToolStripMenuItem(file, null, (_, _) => _ = LoadProfileFileAsync(file)));
-        recentMenu.DropDownItems.Add(new ToolStripSeparator());
-        recentMenu.DropDownItems.Add(new ToolStripMenuItem("Clear recent", null, (_, _) =>
+            menu.DropDownItems.Add(new ToolStripMenuItem(file, null, (_, _) => _ = open(file)));
+        menu.DropDownItems.Add(new ToolStripSeparator());
+        menu.DropDownItems.Add(new ToolStripMenuItem($"Clear recent {label}", null, (_, _) =>
         {
-            RecentFiles.Clear();
-            RebuildRecentMenu();
+            RecentFiles.Clear(scope);
+            menu.DropDownItems.Clear();
+            menu.DropDownItems.Add(new ToolStripMenuItem($"(no recent {label})") { Enabled = false });
         }));
     }
 
@@ -666,12 +754,65 @@ internal sealed partial class MainForm : Form
 
     private void UpdateTitle()
     {
-        string file = string.IsNullOrEmpty(profilePath) ? "(unsaved profile)" : Path.GetFileName(profilePath);
+        string file = workspacePath is not null ? Path.GetFileName(workspacePath)
+            : profilePath is not null ? Path.GetFileName(profilePath)
+            : "(unsaved workspace)";
         Text = $"{AppInfo.ProductName} {AppInfo.VersionLabel} — {profile.Name} — {file}";
+    }
+
+    private (int Unit, ModbusArea Area) CaptureSelection()
+    {
+        if (tree.SelectedNode?.Tag is AreaSelection area) return (area.Device.UnitId, area.Area);
+        if (tree.SelectedNode?.Tag is DeviceSelection device)
+            return (device.Device.UnitId, device.Device.Areas.Any(block => block.Area == ModbusArea.HoldingRegisters)
+                ? ModbusArea.HoldingRegisters
+                : device.Device.Areas.Select(block => block.Area).DefaultIfEmpty(ModbusArea.HoldingRegisters).Min());
+        return (devices.FirstOrDefault()?.UnitId ?? 0, ModbusArea.HoldingRegisters);
+    }
+
+    private void RestoreSelection(WorkspaceSelection? selection)
+    {
+        if (selection is null) return;
+        TreeNode? target = FindNode(tree.Nodes, node => node.Tag is AreaSelection area &&
+                                                         area.Device.UnitId == selection.UnitId && area.Area == selection.Area)
+            ?? FindNode(tree.Nodes, node => node.Tag is DeviceSelection device && device.Device.UnitId == selection.UnitId);
+        if (target is not null) tree.SelectedNode = target;
+    }
+
+    private static TreeNode? FindNode(TreeNodeCollection nodes, Func<TreeNode, bool> predicate)
+    {
+        foreach (TreeNode node in nodes)
+        {
+            if (predicate(node)) return node;
+            TreeNode? child = FindNode(node.Nodes, predicate);
+            if (child is not null) return child;
+        }
+        return null;
     }
 
     internal string SmokeSummary() =>
         $"title='{Text}'; devices={devices.Count}; treeNodes={tree.GetNodeCount(true)}; host={host?.State.ToString() ?? "none"}; profile={profile.Name}";
+
+    internal string SmokeWorkspace()
+    {
+        string path = Path.Combine(Path.GetTempPath(), "dbi-modbus-slave-smoke-" + Guid.NewGuid().ToString("N") + ".dbislave");
+        try
+        {
+            var (unit, area) = CaptureSelection();
+            WorkspaceFile.Save(path, WorkspaceFile.Capture(profile, devices, unit, area));
+            WorkspaceDocument document = WorkspaceFile.Load(path);
+            return $"workspaceBytes={new FileInfo(path).Length}; selection={document.Selection?.UnitId}/{document.Selection?.Area}; devices={document.Devices.Count}";
+        }
+        catch (Exception ex)
+        {
+            return "workspace failed: " + ex.Message;
+        }
+        finally
+        {
+            try { File.Delete(path); } catch (IOException) { }
+            try { File.Delete(path + ".bak"); } catch (IOException) { }
+        }
+    }
 
     internal string SmokeRoundTrip()
     {

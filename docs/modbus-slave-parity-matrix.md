@@ -164,7 +164,7 @@
 
 | ID | Tính năng | Hành vi yêu cầu | Ưu tiên | Trạng thái |
 |---|---|---|---|---|
-| A1 | Workspace `.dbislave` | Lưu transport, device, value, simulation, fault, layout | P0 | Chưa làm |
+| A1 | Workspace `.dbislave` | Lưu transport, device, value, simulation, fault, layout | P0 | Done |
 | A2 | Auto-save / crash recovery | Không mất cấu hình khi app tắt bất thường | P1 | Chưa làm |
 | A3 | Import `.mbs` | Đọc file export từ Modbus Poll (best-effort) | P1 | Chưa làm |
 | A4 | Export `.mbs` | Xuất dữ liệu để master mở | P1 | Chưa làm |
