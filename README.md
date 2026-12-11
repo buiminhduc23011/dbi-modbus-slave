@@ -98,7 +98,7 @@ dbi-modbus-slave/
 - **Nền tảng:** Windows 10/11 x64 cho UI; Linux x64 cho Core/CLI
 - **Runtime:** .NET 8
 - **UI:** WinForms .NET 8
-- **Code:** Phase A đã có Core transport (TCP/UDP/RTU-over-TCP/RTU-over-UDP), protocol PDU, profile JSON + validation, ServerHost thống kê, và app WinForms MVP (device tree, 4 grid, sửa trực tiếp, traffic, statistics, profile I/O, device manager). Chạy `dotnet test` từ thư mục gốc.
+- **Code:** Phase A đã có Core transport (TCP/UDP/RTU-over-TCP/RTU-over-UDP), protocol PDU, profile JSON + validation, register map CSV, ServerHost thống kê, và app WinForms MVP (device tree, 4 grid, sửa trực tiếp, traffic, statistics, profile/CSV I/O, device manager). Chạy `dotnet test` từ thư mục gốc.
 - **Smoke UI:** `src\DBI.ModbusSlave.App\bin\Debug\net8.0-windows\DBI.ModbusSlave.App.exe --smoke` → exit 0; log tại `%LOCALAPPDATA%\DBI\Modbus Slave\logs\startup.log`.
 - **Tiến độ:** xem [`docs/PROGRESS.md`](docs/PROGRESS.md); kiểm tra tự động bằng `powershell -ExecutionPolicy Bypass -File build/agent-check.ps1` (exit 1 = còn việc, exit 0 = DONE).
 

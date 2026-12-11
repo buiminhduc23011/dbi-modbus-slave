@@ -15,11 +15,11 @@
 |---|---|
 | Phase 0 | DONE — solution, Core PDU, conformance tests, WinForms shell, CLI shell, installer script |
 | `dotnet build` | pass (0 warnings, 0 errors) |
-| `dotnet test` | 83 passed, 0 failed |
+| `dotnet test` | 95 passed, 0 failed |
 | Transport | TCP, UDP, RTU-over-TCP, RTU-over-UDP; max clients, idle timeout, port 0, partial read, per-connection ordering |
 | UI | device tree + 4 area grids + direct edit + Start/Stop + status bar + traffic (filter/pause/copy/CSV) + statistics + profile I/O + device manager + connection settings |
 | CLI | chỉ in version (chưa làm A6/B7) |
-| JSON/CSV I/O | profile JSON import/export + validation đầy đủ; CSV register map chưa làm |
+| JSON/CSV I/O | profile JSON import/export + validation đầy đủ; register map CSV import/export (UTF-8, RFC 4180, lỗi kèm dòng/cột) |
 | Simulation/fault | đọc và giữ rule trong profile; engine chạy simulation chưa có (Phase B) |
 
 ## Quy ước
@@ -41,7 +41,7 @@
 - [x] **A4 — ServerHost + stats**: state machine Starting/Running/Stopping/Stopped/Faulted, StartResult, counters, rate, traffic record.
 - [x] **A5 — MVP UI**: device tree, grid 4 vùng, sửa trực tiếp, Start/Stop, status bar, traffic tab ring buffer (pause/clear/copy/save), statistics, profile I/O, device manager, connection settings.
 - [ ] **A6 — Workspace + recent**: `.dbislave` lưu atomic + backup, recent.json max 10 dedupe, file hỏng bỏ qua.
-- [ ] **A7 — CSV register map**: import/export UTF-8, invariant culture, lỗi kèm số dòng.
+- [x] **A7 — CSV register map**: import/export UTF-8, invariant culture, lỗi kèm số dòng; thay thế value definitions của device đang chọn và validate lại theo block.
 - [ ] **A8 — Serial RTU + ASCII**: unit filter, CRC/LRC, t1.5/t3.5, RTS, echo removal, broadcast unit 0; test bằng fake stream, không cần phần cứng.
 - [ ] **A9 — Integration + interop**: test TCP in-process; script pymodbus/mbpoll nếu có, nếu không ghi rõ "skipped + lệnh chạy".
 
@@ -72,7 +72,7 @@
 
 ## Next
 
-- Bắt đầu **A6** (workspace `.dbislave` + recent/atomic save) hoặc **A7** (CSV register map) hoặc **A8** (serial RTU/ASCII) — thứ tự backlog.
+- Bắt đầu **A6** (workspace `.dbislave` + recent/atomic save) hoặc **A8** (serial RTU/ASCII) — thứ tự backlog.
 - Lệnh kiểm tra: `dotnet build DBI.ModbusSlave.sln -c Debug`, `dotnet test DBI.ModbusSlave.sln -c Debug --no-build`, `build/agent-check.ps1`.
 - Smoke UI: `src\DBI.ModbusSlave.App\bin\Debug\net8.0-windows\DBI.ModbusSlave.App.exe --smoke` (exit 0, log tại `%LOCALAPPDATA%\DBI\Modbus Slave\logs\startup.log`).
 
@@ -85,7 +85,7 @@
 - 2026-12-12: RTU-over-TCP framing đọc theo FC/byte-count và CRC; frame lạ fallback quét CRC có giới hạn 256 byte.
 - 2026-12-12: UI MVP dùng device tree + tab 4 vùng thay MDI; preview giới hạn 4096 address/grid để không treo UI.
 - 2026-12-12: Profile lưu cấu trúc + initial value; giá trị runtime sẽ thuộc workspace (A6), không ghi vào profile.
-- 2026-12-12: `--smoke` trong App dựng MainForm, chạy message loop ngắn và ghi log để kiểm tra khởi động trên CI/desktop ẩn.
+- 2026-12-12: `--smoke` trong App dựng MainForm, chạy message loop ngắn và ghi log để kiểm tra khởi động trên CI/desktop ẩn.\n- 2026-12-12: CSV import thay thế toàn bộ `values` của device đang chọn (có xác nhận); block/area giữ nguyên, ProfileJson.Validate chặn value nằm ngoài block hoặc overlap.
 
 ## Handoff log
 
@@ -112,3 +112,5 @@
 - 2026-12-12 A3/A4: added `RtuFramer`, `ModbusServerHost` (TCP, UDP, RTU-over-TCP, RTU-over-UDP, state machine, counters, traffic records, max clients, idle timeout, port 0); tests cover round-trip, partial/pipelined requests, unknown unit, exceptions, max clients, idle timeout, RTU framing/broadcast, UDP, invalid MBAP, port conflict recovery and stop. Commit `ce4c438`. Tests 82 pass. Next: A5 UI.
 
 - 2026-12-12 A5: rebuilt WinForms app: demo profile auto-load (embedded sample), device tree, 4 area grids with typed value display/editing and multi-register values, paste, pause, traffic virtual grid with filter/pause/copy/CSV, statistics tab, profile open/save (JSON), recent profiles, connection settings (TCP/UDP/RTU-over-TCP/RTU-over-UDP, unit policy + map), device manager, About/footer, start-failure surfacing, `--smoke` startup check. Verification: build 0/0; tests 83 pass; `DBI.ModbusSlave.App.exe --smoke` exit 0, log shows demo profile (2 devices, 11 tree nodes) and a live TCP read reply `00420000000701030443668000`. Next: A6 workspace or A7 CSV.
+
+- 2026-12-12 A7: added RegisterMapCsv (RFC 4180 quoting, invariant numbers, line/column errors) and File menu import/export for the selected device. Import replaces the device value list on a cloned profile, revalidates blocks/overlap, then restarts the server if it was running. Verification: build 0/0; tests 95 passed, 0 failed; --smoke exit 0 with live TCP read. Next: A6 workspace or A8 serial.

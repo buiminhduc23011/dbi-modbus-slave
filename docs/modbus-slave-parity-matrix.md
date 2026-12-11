@@ -83,7 +83,7 @@
 | D8 | Giá trị mặc định / fill pattern | Khởi tạo 0, 0xFF, hoặc pattern theo vùng | P1 | Done |
 | D9 | Giới hạn truy cập theo vùng | Read-only, write-protected, cho phép một phần dải địa chỉ | P1 | Chưa làm |
 | D10 | Device profile | Import/export JSON mô tả transport, device, area, value, simulation, fault | P1 | Done |
-| D11 | Register map CSV | Import/export address, name, type, format, scale, unit, initial, description | P0 | Chưa làm |
+| D11 | Register map CSV | Import/export address, name, type, format, scale, unit, initial, description | P0 | Done |
 | D12 | Template thiết bị | Profile mẫu: energy meter, VFD, PLC, sensor | P2 | Một phần |
 
 ---

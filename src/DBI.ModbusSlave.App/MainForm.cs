@@ -91,6 +91,8 @@ internal sealed partial class MainForm : Form
         file.DropDownItems.Add(new ToolStripMenuItem("Save profile &as…", null, (_, _) => SaveProfile(true)) { ShortcutKeys = Keys.Control | Keys.Shift | Keys.S });
         file.DropDownItems.Add(new ToolStripSeparator());
         file.DropDownItems.Add(new ToolStripMenuItem("Open &demo profile", null, (_, _) => _ = LoadDemoAsync()));
+        file.DropDownItems.Add(new ToolStripMenuItem("&Import register map (CSV)…", null, (_, _) => _ = ImportRegisterMapAsync()));
+        file.DropDownItems.Add(new ToolStripMenuItem("&Export register map (CSV)…", null, (_, _) => ExportRegisterMap()));
         file.DropDownItems.Add(recentMenu);
         file.DropDownItems.Add(new ToolStripSeparator());
         file.DropDownItems.Add(new ToolStripMenuItem("E&xit", null, (_, _) => Close()));
@@ -583,6 +585,83 @@ internal sealed partial class MainForm : Form
         if (dialog.ShowDialog(this) != DialogResult.OK || dialog.Result is null) return;
         await ApplyProfileAsync(dialog.Result, profilePath, restart: true);
         SetHint("Device list updated.");
+    }
+
+    private async Task ImportRegisterMapAsync()
+    {
+        if (boundDevice is null)
+        {
+            SetHint("Select a device in the tree before importing a register map.");
+            return;
+        }
+        using var dialog = new OpenFileDialog
+        {
+            Filter = "Register map CSV (*.csv)|*.csv|All files (*.*)|*.*",
+            Title = "Import register map"
+        };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        try
+        {
+            IReadOnlyList<ProfileValue> imported = RegisterMapCsv.Parse(File.ReadAllText(dialog.FileName, Encoding.UTF8));
+            var draft = ProfileJson.Load(ProfileJson.Save(profile));
+            int unit = boundDevice.UnitId;
+            ProfileDevice? target = draft.Devices.FirstOrDefault(item => item.UnitId == unit);
+            if (target is null)
+            {
+                MessageBox.Show(this, $"Unit {unit} no longer exists in the profile.", "Import Register Map",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            if (target.Values.Count > 0 && MessageBox.Show(this,
+                    $"Replace {target.Values.Count} value definition(s) of unit {unit} with {imported.Count} row(s) from the CSV?",
+                    "Import Register Map", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            target.Values = [.. imported];
+            ProfileJson.Validate(draft);
+            await ApplyProfileAsync(draft, profilePath, restart: true);
+            SetHint($"Imported {imported.Count} value definition(s) into unit {unit}.");
+        }
+        catch (CsvFormatException ex)
+        {
+            MessageBox.Show(this, ex.Message, "Import Register Map", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        catch (ProfileValidationException ex)
+        {
+            MessageBox.Show(this, "The CSV values do not fit the device configuration:\n" + ex.Message,
+                "Import Register Map", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, "Cannot read the CSV file:\n" + ex.Message, "Import Register Map",
+                MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private void ExportRegisterMap()
+    {
+        if (boundDevice is null)
+        {
+            SetHint("Select a device in the tree before exporting a register map.");
+            return;
+        }
+        ProfileDevice? target = profile.Devices.FirstOrDefault(item => item.UnitId == boundDevice.UnitId);
+        if (target is null) return;
+        using var dialog = new SaveFileDialog
+        {
+            Filter = "Register map CSV (*.csv)|*.csv|All files (*.*)|*.*",
+            FileName = (string.IsNullOrWhiteSpace(target.Name) ? "device" : target.Name) + "-registers.csv",
+            Title = "Export register map"
+        };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        try
+        {
+            File.WriteAllText(dialog.FileName, RegisterMapCsv.Export(target), new UTF8Encoding(false));
+            SetHint($"Exported {target.Values.Count} value definition(s) to {dialog.FileName}.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, "Cannot write the CSV file:\n" + ex.Message, "Export Register Map",
+                MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
     }
 
     private void UpdateTitle()
