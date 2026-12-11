@@ -1,0 +1,37 @@
+## Visual Studio / .NET
+.vs/
+bin/
+obj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+## Build outputs
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+artifacts/
+publish/
+
+## Test results
+TestResults/
+*.trx
+*.coverage
+*.coveragexml
+coverage-report/
+
+## Rider / VS Code
+.idea/
+.vscode/
+
+## OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+## Local runtime data
+*.log
+*.dbislave.user
+traffic-*.csv

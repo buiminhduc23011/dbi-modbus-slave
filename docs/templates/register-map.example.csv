@@ -1,0 +1,12 @@
+area,address,name,type,wordOrder,access,initial,scale,offset,unit,format,description
+holdingRegisters,0,Voltage L1,float32,ABCD,readWrite,230.5,1,0,V,0.0,Điện áp pha L1
+holdingRegisters,2,Current L1,float32,ABCD,readWrite,12.3,1,0,A,0.00,Dòng điện pha L1
+holdingRegisters,4,Active Power,float32,ABCD,readWrite,2850,1,0,W,0,Công suất tác dụng
+holdingRegisters,10,Energy Total,uint32,ABCD,readWrite,123456,1,0,Wh,0,Tổng điện năng
+holdingRegisters,20,Device Status,uint16,ABCD,readWrite,1,1,0,,0,Trạng thái thiết bị
+inputRegisters,0,Process Value,int16,ABCD,readOnly,98,1,0,degC,0,Giá trị quá trình
+inputRegisters,1,Cabinet Temperature,int16,ABCD,readOnly,35,0.1,0,degC,0.0,Nhiệt độ tủ
+coils,0,Relay Output,bool,,readWrite,0,1,0,,0,Rơ le đầu ra
+coils,1,Alarm Enable,bool,,readWrite,1,1,0,,0,Cho phép cảnh báo
+discreteInputs,0,Door Open,bool,,readOnly,0,1,0,,0,Cửa tủ mở
+discreteInputs,1,Overload,bool,,readOnly,0,1,0,,0,Quá tải
