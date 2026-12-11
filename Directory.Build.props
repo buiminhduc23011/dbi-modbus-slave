@@ -1,0 +1,12 @@
+<Project>
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+    <Company>Data Bridge Industrial (DBI)</Company>
+    <Product>DBI Modbus Slave</Product>
+    <Authors>DBI</Authors>
+    <Copyright>Copyright © 2026 DBI — https://dbivn.com/</Copyright>
+    <RepositoryUrl>https://dbivn.com/</RepositoryUrl>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <TreatWarningsAsErrors Condition="'$(MSBuildProjectName)' == 'DBI.ModbusSlave.Core' Or '$(MSBuildProjectName)' == 'DBI.ModbusSlave.Tests'">true</TreatWarningsAsErrors>
+  </PropertyGroup>
+</Project>
