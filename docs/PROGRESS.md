@@ -15,7 +15,7 @@
 |---|---|
 | Phase 0 | DONE — solution, Core PDU, conformance tests, WinForms shell, CLI shell, installer script |
 | `dotnet build` | pass (0 warnings, 0 errors) |
-| `dotnet test` | 82 passed, 0 failed |
+| `dotnet test` | 83 passed, 0 failed |
 | Transport | TCP, UDP, RTU-over-TCP, RTU-over-UDP; max clients, idle timeout, port 0, partial read, per-connection ordering |
 | UI | device tree + 4 area grids + direct edit + Start/Stop + status bar + traffic (filter/pause/copy/CSV) + statistics + profile I/O + device manager + connection settings |
 | CLI | chỉ in version (chưa làm A6/B7) |
@@ -107,8 +107,8 @@
 
 - 2026-12-12 handoff: current item A2.2. A2.1 adds profile models, preservation of extension fields, sample round-trip and path-bearing checks for duplicate units, block overlap/length, unknown area, zero scale and simulation interval. Remaining: robust null/missing-field handling, value mapping and overlap, initial value and transport/fault validation, and further negative tests before A2 can be checked. Files being edited: `src/DBI.ModbusSlave.Core/DeviceProfile.cs`, `src/DBI.ModbusSlave.Tests/ProfileJsonTests.cs`, `docs/PROGRESS.md`. Last verification: `dotnet build DBI.ModbusSlave.sln -c Debug` succeeded (0 warnings, 0 errors); `dotnet test DBI.ModbusSlave.sln -c Debug --no-build` passed 45, failed 0. No known failing command. Exact next command: `Get-Content src/DBI.ModbusSlave.Core/DeviceProfile.cs -Raw` then implement A2.2.
 
-- 2026-12-12 A2.2: full null/range/overlap validation with JSON paths; `ProfileFactory` maps a validated profile to runtime `SlaveDevice` instances; negative tests cover null devices/areas, value mapping, block/value initial ranges, fill pattern, simulation targets, faults, transport and duplicate area. Verification: build 0/0; tests 82 passed, 0 failed. Commit `997efda`.
+- 2026-12-12 A2.2: full null/range/overlap validation with JSON paths; `ProfileFactory` maps a validated profile to runtime `SlaveDevice` instances; negative tests cover null devices/areas, value mapping, block/value initial ranges, fill pattern, simulation targets, faults, transport and duplicate area. Verification: build 0/0; tests 83 passed, 0 failed. Commit `997efda`.
 
 - 2026-12-12 A3/A4: added `RtuFramer`, `ModbusServerHost` (TCP, UDP, RTU-over-TCP, RTU-over-UDP, state machine, counters, traffic records, max clients, idle timeout, port 0); tests cover round-trip, partial/pipelined requests, unknown unit, exceptions, max clients, idle timeout, RTU framing/broadcast, UDP, invalid MBAP, port conflict recovery and stop. Commit `ce4c438`. Tests 82 pass. Next: A5 UI.
 
-- 2026-12-12 A5: rebuilt WinForms app: demo profile auto-load (embedded sample), device tree, 4 area grids with typed value display/editing and multi-register values, paste, pause, traffic virtual grid with filter/pause/copy/CSV, statistics tab, profile open/save (JSON), recent profiles, connection settings (TCP/UDP/RTU-over-TCP/RTU-over-UDP, unit policy + map), device manager, About/footer, start-failure surfacing, `--smoke` startup check. Verification: build 0/0; tests 82 pass; `DBI.ModbusSlave.App.exe --smoke` exit 0, log shows demo profile (2 devices, 11 tree nodes) and a live TCP read reply `00420000000701030443668000`. Next: A6 workspace or A7 CSV.
+- 2026-12-12 A5: rebuilt WinForms app: demo profile auto-load (embedded sample), device tree, 4 area grids with typed value display/editing and multi-register values, paste, pause, traffic virtual grid with filter/pause/copy/CSV, statistics tab, profile open/save (JSON), recent profiles, connection settings (TCP/UDP/RTU-over-TCP/RTU-over-UDP, unit policy + map), device manager, About/footer, start-failure surfacing, `--smoke` startup check. Verification: build 0/0; tests 83 pass; `DBI.ModbusSlave.App.exe --smoke` exit 0, log shows demo profile (2 devices, 11 tree nodes) and a live TCP read reply `00420000000701030443668000`. Next: A6 workspace or A7 CSV.

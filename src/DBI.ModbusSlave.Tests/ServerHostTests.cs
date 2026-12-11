@@ -268,6 +268,34 @@ public class ServerHostTests
     }
 
     [Fact]
+    public async Task TrafficEventsReportOneRequestAndOneResponse()
+    {
+        await using var host = new ModbusServerHost([Device()], TcpOptions());
+        var records = new List<TrafficRecord>();
+        host.Traffic += (_, record) => { lock (records) records.Add(record); };
+        host.Start();
+        using var client = await ConnectAsync(host);
+        var stream = client.GetStream();
+        await stream.WriteAsync(Mbap.Encode(5, 1, [3, 0, 0, 0, 1]));
+        await ReadExactAsync(stream, 11);
+        int count = 0;
+        for (int i = 0; i < 20; i++)
+        {
+            lock (records) count = records.Count;
+            if (count >= 2) break;
+            await Task.Delay(20);
+        }
+        TrafficRecord[] snapshot;
+        lock (records) snapshot = [.. records];
+        Assert.Equal(2, snapshot.Length);
+        Assert.False(snapshot[0].IsTransmit);
+        Assert.Equal("OK", snapshot[0].Result);
+        Assert.True(snapshot[1].IsTransmit);
+        Assert.Equal("OK", snapshot[1].Result);
+        Assert.Equal("0005000000050103021234", snapshot[1].Hex);
+    }
+
+    [Fact]
     public async Task UnitMapRoutesMappedIds()
     {
         var options = TcpOptions();

@@ -354,16 +354,18 @@ public sealed class ModbusServerHost : IAsyncDisposable
             pdu.CopyTo(frame, 7);
             long started = Stopwatch.GetTimestamp();
             (byte function, int start, int quantity) = DescribeRequest(pdu);
-            RecordRequest(frame.Length, mbap.Unit, function, start, quantity, frame, endpoint);
+            RecordRequest(frame.Length, function, start, quantity, endpoint);
             if (options.ResponseDelayMs > 0) await Task.Delay(options.ResponseDelayMs, ct).ConfigureAwait(false);
             byte[]? reply = Router.Route(mbap.Unit, pdu);
             if (reply is null)
             {
-                RecordTrafficResult(false, endpoint, mbap.Unit, function, start, quantity,
-                    "No response", frame, started);
+                RecordTraffic(false, endpoint, mbap.Unit, function, start, quantity,
+                    "No response", frame, ElapsedMs(started));
                 Interlocked.Increment(ref drops);
                 continue;
             }
+            RecordTraffic(false, endpoint, mbap.Unit, function, start, quantity,
+                "OK", frame, ElapsedMs(started));
             byte[] response = Mbap.Encode(mbap.Transaction, mbap.Unit, reply);
             RecordResponse(response.Length, reply, mbap.Unit, function, start, quantity, response, endpoint, started);
             await stream.WriteAsync(response, ct).ConfigureAwait(false);
@@ -413,17 +415,18 @@ public sealed class ModbusServerHost : IAsyncDisposable
         byte unit = frame[0];
         byte[] pdu = frame[1..^2];
         (byte function, int start, int quantity) = DescribeRequest(pdu);
-        RecordRequest(frame.Length, unit, function, start, quantity, frame, endpoint);
+        RecordRequest(frame.Length, function, start, quantity, endpoint);
         if (options.ResponseDelayMs > 0) await Task.Delay(options.ResponseDelayMs, ct).ConfigureAwait(false);
         byte[]? reply = Router.Route(unit, pdu, serial: true);
         if (reply is null)
         {
             bool broadcast = unit == 0;
-            RecordTrafficResult(false, endpoint, unit, function, start, quantity,
-                broadcast ? "Broadcast" : "No response", frame, started);
+            RecordTraffic(false, endpoint, unit, function, start, quantity,
+                broadcast ? "Broadcast" : "No response", frame, ElapsedMs(started));
             if (!broadcast) Interlocked.Increment(ref drops);
             return;
         }
+        RecordTraffic(false, endpoint, unit, function, start, quantity, "OK", frame, ElapsedMs(started));
         byte[] response = SerialFrame.Encode(unit, reply, ascii: false);
         RecordResponse(response.Length, reply, unit, function, start, quantity, response, endpoint, started);
         await stream.WriteAsync(response, ct).ConfigureAwait(false);
@@ -455,14 +458,20 @@ public sealed class ModbusServerHost : IAsyncDisposable
                 }
                 unit = datagram[0];
                 descriptor = DescribeRequest(datagram.AsSpan(1, datagram.Length - 3));
-                RecordRequest(datagram.Length, unit, descriptor.function, descriptor.start, descriptor.quantity, datagram, endpoint);
+                RecordRequest(datagram.Length, descriptor.function, descriptor.start, descriptor.quantity, endpoint);
                 if (options.ResponseDelayMs > 0) await Task.Delay(options.ResponseDelayMs, ct).ConfigureAwait(false);
                 byte[]? reply = Router.Route(unit, datagram.AsSpan(1, datagram.Length - 3), serial: true);
-                if (reply is not null)
+                if (reply is null)
                 {
-                    response = SerialFrame.Encode(unit, reply, ascii: false);
-                    RecordResponse(response.Length, reply, unit, descriptor.function, descriptor.start, descriptor.quantity, response, endpoint, started);
+                    RecordTraffic(false, endpoint, unit, descriptor.function, descriptor.start, descriptor.quantity,
+                        unit == 0 ? "Broadcast" : "No response", datagram, ElapsedMs(started));
+                    if (unit != 0) Interlocked.Increment(ref drops);
+                    continue;
                 }
+                RecordTraffic(false, endpoint, unit, descriptor.function, descriptor.start, descriptor.quantity,
+                    "OK", datagram, ElapsedMs(started));
+                response = SerialFrame.Encode(unit, reply, ascii: false);
+                RecordResponse(response.Length, reply, unit, descriptor.function, descriptor.start, descriptor.quantity, response, endpoint, started);
             }
             else
             {
@@ -475,21 +484,20 @@ public sealed class ModbusServerHost : IAsyncDisposable
                 }
                 unit = mbap.Unit;
                 descriptor = DescribeRequest(datagram.AsSpan(7));
-                RecordRequest(datagram.Length, unit, descriptor.function, descriptor.start, descriptor.quantity, datagram, endpoint);
+                RecordRequest(datagram.Length, descriptor.function, descriptor.start, descriptor.quantity, endpoint);
                 if (options.ResponseDelayMs > 0) await Task.Delay(options.ResponseDelayMs, ct).ConfigureAwait(false);
                 byte[]? reply = Router.Route(unit, datagram.AsSpan(7));
-                if (reply is not null)
+                if (reply is null)
                 {
-                    response = Mbap.Encode(mbap.Transaction, unit, reply);
-                    RecordResponse(response.Length, reply, unit, descriptor.function, descriptor.start, descriptor.quantity, response, endpoint, started);
+                    RecordTraffic(false, endpoint, unit, descriptor.function, descriptor.start, descriptor.quantity,
+                        "No response", datagram, ElapsedMs(started));
+                    Interlocked.Increment(ref drops);
+                    continue;
                 }
-            }
-            if (response is null)
-            {
-                RecordTrafficResult(false, endpoint, unit, descriptor.function, descriptor.start, descriptor.quantity,
-                    unit == 0 ? "Broadcast" : "No response", datagram, started);
-                if (unit != 0) Interlocked.Increment(ref drops);
-                continue;
+                RecordTraffic(false, endpoint, unit, descriptor.function, descriptor.start, descriptor.quantity,
+                    "OK", datagram, ElapsedMs(started));
+                response = Mbap.Encode(mbap.Transaction, unit, reply);
+                RecordResponse(response.Length, reply, unit, descriptor.function, descriptor.start, descriptor.quantity, response, endpoint, started);
             }
             try { await client.SendAsync(response, received.RemoteEndPoint, ct).ConfigureAwait(false); }
             catch (SocketException) { Interlocked.Increment(ref drops); }
@@ -506,13 +514,12 @@ public sealed class ModbusServerHost : IAsyncDisposable
         return (function, start, quantity);
     }
 
-    private void RecordRequest(int length, byte unit, byte function, int start, int quantity, byte[] frame, string endpoint)
+    private void RecordRequest(int length, byte function, int start, int quantity, string endpoint)
     {
         Interlocked.Increment(ref requests);
         Interlocked.Add(ref bytesIn, length);
         requestTicks.Enqueue(Environment.TickCount64);
         Interlocked.Increment(ref functionRequests[function]);
-        RecordTraffic(false, endpoint, unit, function, start, quantity, "OK", frame, 0);
     }
 
     private void RecordResponse(int length, byte[] pdu, byte unit, byte function, int start, int quantity,
