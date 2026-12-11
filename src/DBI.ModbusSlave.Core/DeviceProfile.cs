@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -110,6 +112,16 @@ public sealed class ProfileValidationException(string path, string message) : Ex
 
 public static class ProfileJson
 {
+    public static readonly IReadOnlySet<string> SimulationBehaviors = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "manual", "constant", "increment", "decrement", "random", "ramp", "sine", "square", "triangle", "toggle", "pattern"
+    };
+
+    public static readonly IReadOnlySet<string> FaultActions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "exception", "delay", "drop", "corrupt", "duplicate", "silent", "disconnect"
+    };
+
     private static readonly JsonSerializerOptions Options = CreateOptions();
     private static JsonSerializerOptions CreateOptions()
     {
@@ -132,32 +144,228 @@ public static class ProfileJson
     }
     public static void Validate(DeviceProfile profile)
     {
+        ArgumentNullException.ThrowIfNull(profile);
         if (profile.SchemaVersion != 1) throw new ProfileValidationException("$.schemaVersion", "Expected schema version 1.");
+        ValidateTransport(profile.Transport ?? throw new ProfileValidationException("$.transport", "Transport must be an object."));
+        if (profile.Devices is null) throw new ProfileValidationException("$.devices", "Devices must be an array.");
         var units = new HashSet<int>();
         for (int i = 0; i < profile.Devices.Count; i++)
         {
-            ProfileDevice device = profile.Devices[i];
+            ProfileDevice device = profile.Devices[i] ?? throw new ProfileValidationException($"$.devices[{i}]", "Device must be an object.");
             string path = $"$.devices[{i}]";
-            if (device.UnitId is < 0 or > 255 || !units.Add(device.UnitId)) throw new ProfileValidationException(path + ".unitId", "Unit ID must be unique and between 0 and 255.");
-            foreach (var (name, area) in device.Areas)
-            {
-                string areaPath = path + ".areas." + name;
-                if (!Enum.TryParse<ModbusArea>(name, true, out var areaId) || !Enum.IsDefined(areaId)) throw new ProfileValidationException(areaPath, "Unknown area.");
-                var ranges = new List<(int Start, int End)>();
-                for (int j = 0; j < area.Blocks.Count; j++)
-                {
-                    var block = area.Blocks[j];
-                    string blockPath = $"{areaPath}.blocks[{j}]";
-                    if (block.Start < 0 || block.Length < 1 || block.Length > 65536 || block.Start > 65536 - block.Length) throw new ProfileValidationException(blockPath, "Block is outside the address space or has invalid length.");
-                    int end = block.Start + block.Length;
-                    if (ranges.Any(r => block.Start < r.End && end > r.Start)) throw new ProfileValidationException(blockPath, "Blocks overlap.");
-                    ranges.Add((block.Start, end));
-                }
-            }
-            for (int j = 0; j < device.Values.Count; j++)
-                if (device.Values[j].Scale == 0) throw new ProfileValidationException($"{path}.values[{j}].scale", "Scale must not be zero.");
-            for (int j = 0; j < device.Simulation.Count; j++)
-                if (device.Simulation[j].IntervalMs < 50) throw new ProfileValidationException($"{path}.simulation[{j}].intervalMs", "Interval must be at least 50 ms.");
+            if (device.UnitId is < 0 or > 255 || !units.Add(device.UnitId))
+                throw new ProfileValidationException(path + ".unitId", "Unit ID must be unique and between 0 and 255.");
+            if (string.IsNullOrWhiteSpace(device.Name))
+                throw new ProfileValidationException(path + ".name", "Device name is required.");
+            var coverage = ValidateAreas(device, path);
+            ValidateValues(device, path, coverage);
+            ValidateSimulation(device, path, coverage);
+            ValidateFaults(device, path);
         }
+    }
+
+    private static void ValidateTransport(TransportProfile transport)
+    {
+        if (!Enum.TryParse<TransportKind>(NormalizeTransport(transport.Type), true, out var kind) || !Enum.IsDefined(kind))
+            throw new ProfileValidationException("$.transport.type", $"Unknown transport type '{transport.Type}'.");
+        if (transport.Port is < 0 or > 65535)
+            throw new ProfileValidationException("$.transport.port", "Port must be between 0 and 65535.");
+        if (transport.MaxClients is < 1 or > 256)
+            throw new ProfileValidationException("$.transport.maxClients", "Max clients must be between 1 and 256.");
+        if (transport.IdleTimeoutMs < 0)
+            throw new ProfileValidationException("$.transport.idleTimeoutMs", "Idle timeout must not be negative.");
+        string policy = (transport.UnitIdPolicy ?? "").Replace("-", "").Trim();
+        if (!policy.Equals("strict", StringComparison.OrdinalIgnoreCase)
+            && !policy.Equals("ignoreUnitId", StringComparison.OrdinalIgnoreCase)
+            && !policy.Equals("ignore", StringComparison.OrdinalIgnoreCase)
+            && !policy.Equals("map", StringComparison.OrdinalIgnoreCase))
+            throw new ProfileValidationException("$.transport.unitIdPolicy", "Unit ID policy must be strict, ignoreUnitId or map.");
+        if (kind is TransportKind.Tcp or TransportKind.Udp or TransportKind.RtuOverTcp or TransportKind.RtuOverUdp)
+        {
+            string bind = (transport.BindAddress ?? "").Trim();
+            if (bind.Length > 0 && bind is not ("*" or "localhost") && !IPAddress.TryParse(bind, out _))
+                throw new ProfileValidationException("$.transport.bindAddress", "Bind address must be a valid IP address.");
+        }
+    }
+
+    private static string NormalizeTransport(string? value) =>
+        (value ?? "").Replace("-", "").Replace("_", "").Trim();
+
+    private static Dictionary<ModbusArea, List<(int Start, int End)>> ValidateAreas(ProfileDevice device, string path)
+    {
+        if (device.Areas is null) throw new ProfileValidationException(path + ".areas", "Areas must be an object.");
+        var coverage = new Dictionary<ModbusArea, List<(int Start, int End)>>();
+        foreach (var (name, area) in device.Areas)
+        {
+            string areaPath = path + ".areas." + name;
+            if (!Enum.TryParse<ModbusArea>(name, true, out var areaId) || !Enum.IsDefined(areaId))
+                throw new ProfileValidationException(areaPath, "Unknown area.");
+            if (coverage.ContainsKey(areaId))
+                throw new ProfileValidationException(areaPath, "Duplicate area definition.");
+            if (area is null) throw new ProfileValidationException(areaPath, "Area must be an object.");
+            if (area.Blocks is null) throw new ProfileValidationException(areaPath + ".blocks", "Blocks must be an array.");
+            bool bits = SlaveDevice.IsBit(areaId);
+            var ranges = new List<(int Start, int End)>();
+            for (int j = 0; j < area.Blocks.Count; j++)
+            {
+                ProfileBlock block = area.Blocks[j] ?? throw new ProfileValidationException($"{areaPath}.blocks[{j}]", "Block must be an object.");
+                string blockPath = $"{areaPath}.blocks[{j}]";
+                if (block.Start < 0 || block.Length < 1 || block.Length > 65536 || block.Start > 65536 - block.Length)
+                    throw new ProfileValidationException(blockPath, "Block is outside the address space or has invalid length.");
+                if (!Enum.IsDefined(block.Access))
+                    throw new ProfileValidationException(blockPath + ".access", "Unknown access mode.");
+                ValidateBlockInitial(block.Initial, bits, blockPath + ".initial");
+                ValidateFillPattern(block.FillPattern, bits, blockPath + ".fillPattern");
+                int end = block.Start + block.Length;
+                if (ranges.Any(r => block.Start < r.End && end > r.Start))
+                    throw new ProfileValidationException(blockPath, "Blocks overlap.");
+                ranges.Add((block.Start, end));
+            }
+            coverage[areaId] = ranges;
+        }
+        return coverage;
+    }
+
+    private static void ValidateBlockInitial(JsonElement value, bool bits, string path)
+    {
+        if (bits)
+        {
+            if (value.ValueKind is JsonValueKind.True or JsonValueKind.False) return;
+            if (value.ValueKind == JsonValueKind.Number && value.TryGetDecimal(out decimal number) && number is 0 or 1) return;
+            throw new ProfileValidationException(path, "Bit areas require an initial value of false, true, 0 or 1.");
+        }
+        if (value.ValueKind != JsonValueKind.Number || !value.TryGetDecimal(out decimal register) ||
+            register < 0 || register > 65535 || register != decimal.Truncate(register))
+            throw new ProfileValidationException(path, "Register areas require an integer initial value between 0 and 65535.");
+    }
+
+    private static void ValidateFillPattern(string? pattern, bool bits, string path)
+    {
+        if (pattern is null) return;
+        if (pattern.Length is 0 or > 4 || !ushort.TryParse(pattern, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out ushort value))
+            throw new ProfileValidationException(path, "Fill pattern must be 1 to 4 hexadecimal digits.");
+        if (bits && value > 1) throw new ProfileValidationException(path, "Bit fill pattern must be 0 or 1.");
+    }
+
+    private static void ValidateValues(ProfileDevice device, string path,
+        Dictionary<ModbusArea, List<(int Start, int End)>> coverage)
+    {
+        if (device.Values is null) throw new ProfileValidationException(path + ".values", "Values must be an array.");
+        var ends = new Dictionary<ModbusArea, int>();
+        for (int j = 0; j < device.Values.Count; j++)
+        {
+            ProfileValue value = device.Values[j] ?? throw new ProfileValidationException($"{path}.values[{j}]", "Value must be an object.");
+            string valuePath = $"{path}.values[{j}]";
+            bool bits = SlaveDevice.IsBit(value.Area);
+            if (!Enum.IsDefined(value.Area)) throw new ProfileValidationException(valuePath + ".area", "Unknown area.");
+            if (!Enum.IsDefined(value.Type)) throw new ProfileValidationException(valuePath + ".type", "Unknown data type.");
+            if (!Enum.IsDefined(value.WordOrder)) throw new ProfileValidationException(valuePath + ".wordOrder", "Unknown word order.");
+            if (!Enum.IsDefined(value.Access)) throw new ProfileValidationException(valuePath + ".access", "Unknown access mode.");
+            if (string.IsNullOrWhiteSpace(value.Name)) throw new ProfileValidationException(valuePath + ".name", "Value name is required.");
+            if (bits != (value.Type == DataType.Bool))
+                throw new ProfileValidationException(valuePath + ".type", bits ? "Bit areas require the bool type." : "Register areas cannot use the bool type.");
+            if (value.Scale == 0) throw new ProfileValidationException(valuePath + ".scale", "Scale must not be zero.");
+            int width = value.Type switch
+            {
+                DataType.Int64 or DataType.UInt64 or DataType.Float64 => 4,
+                DataType.Int32 or DataType.UInt32 or DataType.Float32 => 2,
+                _ => 1
+            };
+            if (value.Address < 0 || value.Address > 65536 - width || !Covers(coverage, value.Area, value.Address, width))
+                throw new ProfileValidationException(valuePath + ".address", "Value must fit inside one declared block.");
+            if (ends.TryGetValue(value.Area, out int previousEnd) && value.Address < previousEnd)
+                throw new ProfileValidationException(valuePath + ".address", "Values overlap.");
+            ends[value.Area] = value.Address + width;
+            decimal initial = ReadEngineeringInitial(value.Initial, value.Type, valuePath + ".initial");
+            var definition = new ValueDefinition(value.Area, value.Address, value.Type, value.Name, value.WordOrder,
+                value.Scale, value.Offset, value.Unit, value.Format, value.Access, initial, value.Description);
+            try { ValueCodec.Encode(definition, initial); }
+            catch (Exception ex) when (ex is ArgumentException or OverflowException or InvalidCastException)
+            {
+                throw new ProfileValidationException(valuePath + ".initial", "Initial value cannot be encoded: " + ex.Message);
+            }
+        }
+    }
+
+    private static void ValidateSimulation(ProfileDevice device, string path,
+        Dictionary<ModbusArea, List<(int Start, int End)>> coverage)
+    {
+        if (device.Simulation is null) throw new ProfileValidationException(path + ".simulation", "Simulation must be an array.");
+        for (int j = 0; j < device.Simulation.Count; j++)
+        {
+            ProfileSimulation rule = device.Simulation[j] ?? throw new ProfileValidationException($"{path}.simulation[{j}]", "Simulation rule must be an object.");
+            string rulePath = $"{path}.simulation[{j}]";
+            if (!SimulationBehaviors.Contains(rule.Behavior ?? ""))
+                throw new ProfileValidationException(rulePath + ".behavior", $"Unknown simulation behavior '{rule.Behavior}'.");
+            if (rule.IntervalMs < 50)
+                throw new ProfileValidationException(rulePath + ".intervalMs", "Interval must be at least 50 ms.");
+            if (rule.Target is null) throw new ProfileValidationException(rulePath + ".target", "Target must be an object.");
+            if (!Enum.IsDefined(rule.Target.Area))
+                throw new ProfileValidationException(rulePath + ".target.area", "Unknown area.");
+            if (!Covers(coverage, rule.Target.Area, rule.Target.Address, 1))
+                throw new ProfileValidationException(rulePath + ".target.address", "Target must be inside a declared block.");
+            if (rule.Amplitude < 0) throw new ProfileValidationException(rulePath + ".amplitude", "Amplitude must not be negative.");
+            if (rule.PeriodMs is < 50) throw new ProfileValidationException(rulePath + ".periodMs", "Period must be at least 50 ms.");
+            if (rule.Min.HasValue && rule.Max.HasValue && rule.Min > rule.Max)
+                throw new ProfileValidationException(rulePath + ".min", "Minimum must not exceed maximum.");
+            if (rule.Step == 0) throw new ProfileValidationException(rulePath + ".step", "Step must not be zero.");
+        }
+    }
+
+    private static void ValidateFaults(ProfileDevice device, string path)
+    {
+        if (device.Faults is null) throw new ProfileValidationException(path + ".faults", "Faults must be an array.");
+        for (int j = 0; j < device.Faults.Count; j++)
+        {
+            ProfileFault fault = device.Faults[j] ?? throw new ProfileValidationException($"{path}.faults[{j}]", "Fault rule must be an object.");
+            string faultPath = $"{path}.faults[{j}]";
+            if (fault.FunctionCode is 0 or > 127)
+                throw new ProfileValidationException(faultPath + ".functionCode", "Function code must be between 1 and 127.");
+            if (fault.AddressStart is < 0 or > 65535 || fault.AddressEnd is < 0 or > 65535 || fault.AddressEnd < fault.AddressStart)
+                throw new ProfileValidationException(faultPath + ".addressStart", "Fault address range is invalid.");
+            if (fault.Probability is < 0 or > 1)
+                throw new ProfileValidationException(faultPath + ".probability", "Probability must be between 0 and 1.");
+            if (!FaultActions.Contains(fault.Action ?? ""))
+                throw new ProfileValidationException(faultPath + ".action", $"Unknown fault action '{fault.Action}'.");
+            if (fault.ExceptionCode is < 1 or > 7)
+                throw new ProfileValidationException(faultPath + ".exceptionCode", "Exception code must be between 1 and 7.");
+            if (fault.DelayMs is < 0)
+                throw new ProfileValidationException(faultPath + ".delayMs", "Delay must not be negative.");
+        }
+    }
+
+    private static bool Covers(Dictionary<ModbusArea, List<(int Start, int End)>> coverage,
+        ModbusArea area, int start, int count) =>
+        count > 0 && coverage.TryGetValue(area, out var ranges) &&
+        ranges.Any(r => start >= r.Start && start + count <= r.End);
+
+    internal static decimal ReadEngineeringInitial(JsonElement value, DataType type, string path)
+    {
+        if (type == DataType.Bool)
+        {
+            if (value.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                return value.GetBoolean() ? 1 : 0;
+            if (value.ValueKind == JsonValueKind.Number && value.TryGetDecimal(out decimal bit) && bit is 0 or 1)
+                return bit;
+            throw new ProfileValidationException(path, "Bool initial value must be false, true, 0 or 1.");
+        }
+        if (value.ValueKind != JsonValueKind.Number || !value.TryGetDecimal(out decimal number))
+            throw new ProfileValidationException(path, "Initial value must be a number.");
+        return number;
+    }
+
+    internal static ushort ReadBlockInitial(JsonElement value, bool bits, string path)
+    {
+        if (bits)
+        {
+            if (value.ValueKind == JsonValueKind.True) return 1;
+            if (value.ValueKind == JsonValueKind.False) return 0;
+            if (value.ValueKind == JsonValueKind.Number && value.TryGetDecimal(out decimal bit) && bit is 0 or 1)
+                return (ushort)bit;
+            throw new ProfileValidationException(path, "Bit initial value must be false, true, 0 or 1.");
+        }
+        if (value.ValueKind != JsonValueKind.Number || !value.TryGetDecimal(out decimal register))
+            throw new ProfileValidationException(path, "Initial value must be a number.");
+        return (ushort)register;
     }
 }
