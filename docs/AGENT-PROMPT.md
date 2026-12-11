@@ -1,5 +1,9 @@
 # Agent prompt — DBI Modbus Slave
 
+> **Lưu ý:** prompt này dừng ở Phase 0 + Phase 1 và có lệnh "stop and ask", nên agent sẽ dừng giữa đường.
+> Cho các lần chạy dài tới DONE, dùng [`IMPLEMENTATION-PROMPT-AUTONOMOUS.md`](IMPLEMENTATION-PROMPT-AUTONOMOUS.md)
+> cùng file trạng thái [`PROGRESS.md`](PROGRESS.md).
+>
 > Copy the block below into a fresh coding-agent session opened at:
 > `C:\Users\ducbu\Documents\GitHub\dbi-modbus-slave`
 >

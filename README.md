@@ -36,6 +36,8 @@ Repo này là **docs-first**: toàn bộ yêu cầu, ma trận parity, đặc t�
 | [`docs/protocol-conformance.md`](docs/protocol-conformance.md) | Chuẩn tham chiếu: frame format, giới hạn FC, exception, timing, checklist chống lỗi |
 | [`docs/AGENT-PROMPT.md`](docs/AGENT-PROMPT.md) | **Prompt copy-paste** giao agent triển khai Phase 0 + Phase 1, kèm checkpoint và DoD |
 | [`docs/IMPLEMENTATION-PROMPT.md`](docs/IMPLEMENTATION-PROMPT.md) | Brief giao việc ngắn: mục tiêu, quyết định, Phase 0, quy tắc code, DoD |
+| [`docs/IMPLEMENTATION-PROMPT-AUTONOMOUS.md`](docs/IMPLEMENTATION-PROMPT-AUTONOMOUS.md) | Prompt chạy dài: agent tự triển khai Phase A/B tới DONE, không dừng giữa đường, resume qua `PROGRESS.md` |
+| [`docs/PROGRESS.md`](docs/PROGRESS.md) | File trạng thái/backlog để agent resume sau mỗi session; cập nhật sau từng item |
 | [`docs/templates/device-profile.example.json`](docs/templates/device-profile.example.json) | Profile nhiều thiết bị mẫu: transport, data area, value, simulation, fault |
 | [`docs/templates/register-map.example.csv`](docs/templates/register-map.example.csv) | Register map CSV mẫu |
 
@@ -97,5 +99,6 @@ dbi-modbus-slave/
 - **Runtime:** .NET 8
 - **UI:** WinForms .NET 8
 - **Code:** Phase 0 đã có solution, Core/PDU, conformance tests, WinForms shell, CLI shell và script publish. Chạy `dotnet test` từ thư mục gốc.
+- **Tiến độ:** xem [`docs/PROGRESS.md`](docs/PROGRESS.md); kiểm tra tự động bằng `powershell -ExecutionPolicy Bypass -File build/agent-check.ps1` (exit 1 = còn việc, exit 0 = DONE).
 
 > Tài liệu không sao chép mã nguồn hay tài sản của Witte Software; chỉ mô tả hành vi chức năng để triển khai sản phẩm độc lập của DBI.
