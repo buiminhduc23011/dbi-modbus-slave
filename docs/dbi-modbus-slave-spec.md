@@ -452,6 +452,44 @@ dbislave version
 
 ---
 
+## 14A. Branding, versioning, packaging và quy ước UI mới
+
+Các mục này được bổ sung sau khi rà lại repo `dbi-modbus-poll` (bao gồm phần chưa commit):
+
+### 14A.1. Version và branding
+
+- `Directory.Build.props` là nguồn version duy nhất (`Version`, `Company`, `Authors`, `Copyright`, `RepositoryUrl`).
+- `AppInfo` trong Core đọc Product/Version/Company từ assembly; strip hậu tố `+hash`.
+- Footer status bar: `v<version> • dbivn.com`, click mở website.
+- Title bar: `DBI Modbus Slave v<version>`.
+- `AboutDialog`: product, version, company, runtime, OS, protocol engine, website, copyright; nút Copy info.
+- `App.ico` dùng cho form, taskbar, About và installer.
+
+### 14A.2. Dialog layout và DPI
+
+- Helper `DialogLayout` tương đương poll: fields auto-size + scroll, buttons bottom, clamp theo working area.
+- Checkbox/RadioButton `AutoSize = true`.
+- Dialog nhiều field dùng `FormBorderStyle.Sizable`, không cắt control ở 1024×768 và 200% DPI.
+
+### 14A.3. Start failure và recent profiles
+
+- `StartAsync` trả result gồm success/error code/message/exception.
+- UI hiển thị lỗi một lần qua MessageBox và giữ status Faulted; không auto-retry mặc định.
+- `StateChanged` phát Starting/Running/Stopping/Stopped/Faulted; UI cập nhật qua `BeginInvoke`, guard `IsDisposed`/`IsHandleCreated`.
+- Recent profiles: tối đa 10, dedupe theo stable ID/fingerprint, file hỏng bỏ qua, lưu `%LOCALAPPDATA%\DBI\Modbus Slave\recent.json`.
+
+### 14A.4. Đóng gói
+
+- `build/build-installer.ps1` publish self-contained `win-x64` và gọi Inno Setup 6/7.
+- Output: `artifacts/publish/win-x64/app/` và `artifacts/installer/DBI-ModbusSlave-Setup-<version>.exe`.
+- Hỗ trợ `-Version`, `-Configuration`, `-Runtime`, `-SkipTests`, `-SkipInstaller`.
+- Repo này sở hữu installer riêng; suite installer do repo poll quản lý, chỉ consume published artifacts.
+- Thiếu ISCC và không có `-SkipInstaller` → fail rõ với hướng dẫn.
+
+> Chi tiết acceptance criteria: xem [`requirements-detailed.md`](requirements-detailed.md) mục 4.6, 5.11, 7.10, 7.11, 10 và [`AGENT-PROMPT.md`](AGENT-PROMPT.md).
+
+---
+
 ## 15. Rủi ro và cách giảm
 
 | Rủi ro | Ảnh hưởng | Giảm thiểu |

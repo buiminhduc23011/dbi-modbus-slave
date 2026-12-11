@@ -29,13 +29,49 @@ Repo này là **docs-first**: toàn bộ yêu cầu, ma trận parity, đặc t�
 
 | Tài liệu | Mô tả |
 |---|---|
+| [`docs/requirements-detailed.md`](docs/requirements-detailed.md) | **Yêu cầu chi tiết binding**: FR/AR/NFR, acceptance criteria, data contract, UI spec, error matrix, test plan, packaging |
 | [`docs/modbus-slave-research.md`](docs/modbus-slave-research.md) | Khảo sát Modbus slave, benchmark Witte Modbus Slave, công cụ open-source, khoảng trống thị trường |
 | [`docs/modbus-slave-parity-matrix.md`](docs/modbus-slave-parity-matrix.md) | Ma trận tính năng P0/P1/P2 kèm hành vi yêu cầu và trạng thái |
 | [`docs/dbi-modbus-slave-spec.md`](docs/dbi-modbus-slave-spec.md) | Đặc tả chi tiết: phạm vi, kiến trúc, dữ liệu, transport, protocol, UI, FR/NFR, nghiệm thu, roadmap |
 | [`docs/protocol-conformance.md`](docs/protocol-conformance.md) | Chuẩn tham chiếu: frame format, giới hạn FC, exception, timing, checklist chống lỗi |
-| [`docs/IMPLEMENTATION-PROMPT.md`](docs/IMPLEMENTATION-PROMPT.md) | Brief giao việc cho AI/dev: mục tiêu, quyết định, Phase 0, quy tắc code, DoD |
+| [`docs/AGENT-PROMPT.md`](docs/AGENT-PROMPT.md) | **Prompt copy-paste** giao agent triển khai Phase 0 + Phase 1, kèm checkpoint và DoD |
+| [`docs/IMPLEMENTATION-PROMPT.md`](docs/IMPLEMENTATION-PROMPT.md) | Brief giao việc ngắn: mục tiêu, quyết định, Phase 0, quy tắc code, DoD |
 | [`docs/templates/device-profile.example.json`](docs/templates/device-profile.example.json) | Profile nhiều thiết bị mẫu: transport, data area, value, simulation, fault |
 | [`docs/templates/register-map.example.csv`](docs/templates/register-map.example.csv) | Register map CSV mẫu |
+
+## Quy ước kế thừa từ DBI Modbus Poll
+
+Sau khi kiểm tra lại repo `dbi-modbus-poll`, các quy ước sau được đưa vào yêu cầu bắt buộc:
+
+1. **Một nguồn version duy nhất** trong `Directory.Build.props`; footer, About, title bar và installer cùng lấy từ đó.
+2. **Footer** `v<version> • dbivn.com`, click mở `https://dbivn.com/`.
+3. **About dialog** hiển thị product, version, company, runtime, OS, protocol engine, website, copyright; có Copy info.
+4. **App icon** dùng cho form, taskbar, About và installer.
+5. **Dialog layout** auto-size + scroll, checkbox `AutoSize`, dialog nhiều field dùng `Sizable`, clamp theo working area.
+6. **Start/connect failure phải được surface** một lần qua MessageBox + status Faulted; không im lặng, không auto-retry mặc định.
+7. **Recent profiles** dedupe, tối đa 10, file lỗi không làm crash.
+8. **Build installer** bằng script PowerShell + Inno Setup, output `artifacts/installer/DBI-ModbusSlave-Setup-<version>.exe`.
+9. **Repo này sở hữu installer riêng**; suite installer (nếu có) do repo poll quản lý và chỉ consume published artifacts, không copy source.
+
+## Phiên bản & đóng gói
+
+- **Một nguồn version duy nhất:** `Directory.Build.props` (`<Version>`). Không hardcode version trong code/UI/installer.
+- **Build bộ cài:**
+
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File build/build-installer.ps1
+  ```
+
+  Tùy chọn: `-Version 0.1.0`, `-Configuration Debug`, `-Runtime win-x64`, `-SkipTests`, `-SkipInstaller`.
+
+- **Output dự kiến:**
+
+  ```text
+  artifacts/publish/win-x64/app/
+  artifacts/installer/DBI-ModbusSlave-Setup-<version>.exe
+  ```
+
+- **Nâng version:** sửa `<Version>` trong `Directory.Build.props` rồi chạy lại script. Không sửa `.iss`.
 
 ## Cấu trúc dự kiến
 
@@ -55,11 +91,11 @@ dbi-modbus-slave/
 
 ## Trạng thái
 
-- **Phiên bản tài liệu:** 0.1 (Draft — requirements)
-- **Ngày:** 11/12/2026
+- **Phiên bản tài liệu:** 0.2 (Baseline — requirements + agent prompt)
+- **Ngày:** 12/12/2026
 - **Nền tảng:** Windows 10/11 x64 cho UI; Linux x64 cho Core/CLI
 - **Runtime:** .NET 8
 - **UI:** WinForms .NET 8
-- **Code:** chưa scaffold — bắt đầu ở Phase 0
+- **Code:** chưa scaffold — bắt đầu ở Phase 0 theo `docs/AGENT-PROMPT.md`
 
 > Tài liệu không sao chép mã nguồn hay tài sản của Witte Software; chỉ mô tả hành vi chức năng để triển khai sản phẩm độc lập của DBI.

@@ -1,8 +1,8 @@
 # Implementation brief — DBI Modbus Slave
 
-> **Mục đích:** brief giao việc cho AI/dev bắt đầu triển khai repo này. Đọc kèm [`dbi-modbus-slave-spec.md`](dbi-modbus-slave-spec.md) và [`protocol-conformance.md`](protocol-conformance.md).
+> **Mục đích:** brief giao việc cho AI/dev bắt đầu triển khai repo này. Đọc kèm [`requirements-detailed.md`](requirements-detailed.md) (binding), [`dbi-modbus-slave-spec.md`](dbi-modbus-slave-spec.md), [`protocol-conformance.md`](protocol-conformance.md) và [`AGENT-PROMPT.md`](AGENT-PROMPT.md) (prompt copy-paste).
 >
-> **Ngày:** 11/12/2026
+> **Ngày:** 12/12/2026
 
 ---
 
@@ -54,6 +54,40 @@ src/DBI.ModbusSlave.Tests/       net8.0 (xUnit)
 - Core không reference `System.Windows.Forms` hay project Windows.
 - App reference Core; Cli reference Core; Tests reference Core (+ App nếu test UI).
 
+### 3.1a. Branding, versioning, packaging (bổ sung từ repo poll)
+
+Bắt buộc áp dụng ngay từ Phase 0:
+
+1. `Directory.Build.props` ở root:
+   - `Version` 0.1.0, `Company` Data Bridge Industrial (DBI), `Authors` DBI,
+     `Copyright`, `RepositoryUrl` https://dbivn.com/, bỏ source revision trong InformationalVersion.
+2. `AppInfo` trong Core:
+   - Đọc Product/Version/Company từ assembly; strip `+hash`; fallback assembly version.
+   - `WebsiteUrl`, `WebsiteDisplay`, `OpenWebsite()`.
+3. App:
+   - `<Product>DBI Modbus Slave</Product>`, `<Description>...</Description>`.
+   - Title bar `DBI Modbus Slave vX.Y.Z`.
+   - Footer `vX.Y.Z • dbivn.com`, click mở website.
+   - `AboutDialog`: product/version/company/runtime/OS/protocol engine/website/copyright, nút Copy info.
+   - `App.ico` cho form/taskbar/About/installer.
+4. UI convention:
+   - `DialogLayout`: fields auto-size + scroll, buttons bottom, clamp theo working area.
+   - Checkbox/RadioButton `AutoSize = true`; dialog nhiều field `Sizable`.
+   - Kiểm tra 1024×768 và 200% DPI.
+5. Start failure:
+   - `StartAsync` trả result success/error code/message/exception.
+   - UI MessageBox một lần + status Faulted; không auto-retry mặc định.
+   - `StateChanged` event; UI cập nhật qua `BeginInvoke`, guard dispose/handle.
+6. Recent profiles:
+   - Max 10, dedupe theo stable ID/fingerprint, file lỗi bỏ qua.
+   - Lưu `%LOCALAPPDATA%\DBI\Modbus Slave\recent.json`.
+7. Packaging:
+   - `build/build-installer.ps1` + `installer/DBI.ModbusSlave.iss`.
+   - Output `artifacts/installer/DBI-ModbusSlave-Setup-<version>.exe`.
+   - Hỗ trợ `-Version`, `-Configuration`, `-Runtime`, `-SkipTests`, `-SkipInstaller`.
+   - Thiếu ISCC và không `-SkipInstaller` → fail rõ.
+   - Repo này sở hữu installer riêng; suite installer do repo poll quản lý.
+
 ### 3.2. Copy prototype có chọn lọc
 
 Từ `C:\Users\ducbu\Documents\GitHub\dbi-modbus-poll`:
@@ -99,6 +133,10 @@ public void FC03_ReadTwoHoldingRegisters_ReturnsBigEndianValues()
 - [ ] Có PDU dispatcher + 8 FC P0 + exception.
 - [ ] Toàn bộ golden vector P0 pass.
 - [ ] Có test CRC/LRC.
+- [ ] `Directory.Build.props` + `AppInfo` + footer/About/title bar dùng cùng version.
+- [ ] App có icon; dialog layout auto-size/scroll; kiểm tra 200% DPI.
+- [ ] `build/build-installer.ps1 -SkipInstaller` chạy được.
+- [ ] Có test start failure (port bận) và recent profile dedupe/hỏng file.
 - [ ] README/docs khớp code.
 
 ---

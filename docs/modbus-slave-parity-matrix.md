@@ -2,9 +2,11 @@
 
 > **Mục đích:** liệt kê toàn bộ yêu cầu chức năng, ưu tiên và trạng thái để triển khai và nghiệm thu.
 >
-> **Phiên bản:** 0.1 (Draft) — 11/12/2026
+> **Phiên bản:** 0.2 (Draft) — 12/12/2026
 >
 > **Trạng thái:** tất cả mục dưới đây đang là **Chưa làm** cho tới khi scaffold code ở Phase 0.
+>
+> **Bổ sung 0.2:** nhóm B1–B12 (branding, packaging, start failure, recent profiles, dialog/DPI) sau khi rà lại repo `dbi-modbus-poll`.
 
 ## Quy ước
 
@@ -173,6 +175,25 @@
 
 ---
 
+## 8A. Branding, packaging, UX conventions (bổ sung sau khi rà repo poll)
+
+| ID | Tính năng | Hành vi yêu cầu | Ưu tiên | Trạng thái |
+|---|---|---|---|---|
+| B1 | Version một nguồn | `Directory.Build.props`; footer/About/title/installer cùng version | P0 | Chưa làm |
+| B2 | Footer website | `v<version> • dbivn.com`; click mở https://dbivn.com/ | P0 | Chưa làm |
+| B3 | About dialog | Product, version, company, runtime, OS, protocol engine, website, copyright; Copy info | P0 | Chưa làm |
+| B4 | App icon | Form, taskbar, About, installer | P1 | Chưa làm |
+| B5 | Dialog layout | Auto-size, scroll, buttons bottom, clamp theo working area | P1 | Chưa làm |
+| B6 | DPI | 1024×768, 150%, 200% không cắt/overlap control | P1 | Chưa làm |
+| B7 | Start failure surfacing | MessageBox một lần + status Faulted; không auto-retry mặc định | P0 | Chưa làm |
+| B8 | State event an toàn | Cập nhật UI cross-thread không exception khi đóng app | P0 | Chưa làm |
+| B9 | Recent profiles | Max 10, dedupe, file lỗi bỏ qua, lưu `%LOCALAPPDATA%` | P1 | Chưa làm |
+| B10 | Standalone installer | `build/build-installer.ps1` + Inno Setup, output `DBI-ModbusSlave-Setup-<version>.exe` | P1 | Chưa làm |
+| B11 | Suite boundary | Repo slave sở hữu installer riêng; suite installer consume published artifacts | P1 | Chưa làm |
+| B12 | Test bổ sung | Test version/About/start failure/recent/dialog/installer | P0 | Chưa làm |
+
+---
+
 ## 9. Nền tảng và chất lượng
 
 | ID | Yêu cầu | Tiêu chí | Ưu tiên |
@@ -199,6 +220,7 @@
 | S4 Exception/latency | F1–F10 |
 | S5 Import/export | D10–D12, A1–A4 |
 | S6 Traffic/log | O1–O7 |
+| S7 Branding/packaging/UX | B1–B12 |
 
 ---
 
