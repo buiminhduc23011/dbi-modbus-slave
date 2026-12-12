@@ -364,6 +364,12 @@ public static class ProfileJson
                 return bit;
             throw new ProfileValidationException(path, "Bool initial value must be false, true, 0 or 1.");
         }
+        if (value.ValueKind == JsonValueKind.Number && type is DataType.Float32 or DataType.Float64)
+        {
+            double candidate = value.GetDouble();
+            if (!double.IsFinite(candidate) || type == DataType.Float32 && !float.IsFinite((float)candidate))
+                throw new ProfileValidationException(path, $"Initial value must be finite for {type}.");
+        }
         if (value.ValueKind != JsonValueKind.Number || !value.TryGetDecimal(out decimal number))
             throw new ProfileValidationException(path, "Initial value must be a number.");
         return number;

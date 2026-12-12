@@ -105,3 +105,5 @@ dbi-modbus-slave/
 > Tài liệu không sao chép mã nguồn hay tài sản của Witte Software; chỉ mô tả hành vi chức năng để triển khai sản phẩm độc lập của DBI.
 
 P1.1 — New/Open/Demo/Exit hỏi lưu workspace khi có thay đổi dữ liệu, thiết bị, CSV hoặc kết nối. Cancel giữ workspace hiện tại. Smoke bỏ qua hộp thoại.
+
+P1.2 — Profile validation reports the initial value path for non-finite float32/float64 conversions.

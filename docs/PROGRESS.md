@@ -77,7 +77,7 @@
 - **B4**: fault engine mới thực thi action `exception`; `delay`, `drop`, `corrupt`, `duplicate`, `silent`, `disconnect` và `probability` chưa chạy (rule `delay` trong demo hiện bị bỏ qua thay vì trả exception sai).
 - **B1**: FC 08/11/17/22/23 chưa dispatch (chỉ hiển thị tên trong traffic).
 - **A9/B2**: interop pymodbus/mbpoll/Modbus Poll và IPv6 chưa test.
-- **Minor**: value float32/float64 initial cực lớn có thể encode thành Infinity mà validation chưa bắt; TCP unit 0 bị coi là unknown (im lặng); UI thread exception chỉ ghi log, không hiện dialog.
+- **Minor**: TCP unit 0 bị coi là unknown (im lặng); UI thread exception chỉ ghi log, không hiện dialog.
 
 ## Next
 
@@ -134,3 +134,6 @@
 
 P1.1 — New/Open/Demo/Exit hỏi lưu workspace khi có thay đổi dữ liệu, thiết bị, CSV hoặc kết nối. Cancel giữ workspace hiện tại. Smoke bỏ qua hộp thoại.
 P1.1 verification: 104 tests passed, Debug/Release 0 warnings/errors, smoke exit 0. Next P1.2.
+
+P1.2 — Profile validation reports the initial value path for non-finite float32/float64 conversions.
+P1.2 verification: 105 tests passed, Debug/Release 0 warnings/errors, smoke exit 0. Next P1.3.

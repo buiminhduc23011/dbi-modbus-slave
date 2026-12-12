@@ -48,6 +48,7 @@ public class ProfileJsonTests
     [InlineData("value-overlap", "$.devices[0].values[1].address")]
     [InlineData("bool-in-register", "$.devices[0].values[0].type")]
     [InlineData("register-in-bit", "$.devices[0].values[4].type")]
+    [InlineData("float-initial-overflow", "$.devices[0].values[0].initial")]
     [InlineData("value-initial-overflow", "$.devices[1].values[0].initial")]
     [InlineData("block-initial-range", "$.devices[0].areas.holdingRegisters.blocks[0].initial")]
     [InlineData("bit-initial-range", "$.devices[0].areas.coils.blocks[0].initial")]
@@ -76,6 +77,7 @@ public class ProfileJsonTests
             case "value-overlap": device["values"]![1]!["address"] = 0; break;
             case "bool-in-register": device["values"]![0]!["type"] = "bool"; break;
             case "register-in-bit": device["values"]![4]!["type"] = "int16"; break;
+            case "float-initial-overflow": device["values"]![0]!["initial"] = 1e300; break;
             case "value-initial-overflow": root["devices"]![1]!["values"]![0]!["initial"] = 40000; break;
             case "block-initial-range": device["areas"]!["holdingRegisters"]!["blocks"]![0]!["initial"] = 70000; break;
             case "bit-initial-range": device["areas"]!["coils"]!["blocks"]![0]!["initial"] = 2; break;
