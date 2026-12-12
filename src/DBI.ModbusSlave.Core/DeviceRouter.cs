@@ -30,6 +30,8 @@ public sealed class DeviceRouter
         ExceptionOnMiss = exceptionOnMiss;
     }
 
+    internal IEnumerable<SlaveDevice> Devices => Volatile.Read(ref devices).Values;
+
     public void ReplaceDevices(IEnumerable<SlaveDevice> updated) =>
         Volatile.Write(ref devices, updated.ToDictionary(d => d.UnitId));
 

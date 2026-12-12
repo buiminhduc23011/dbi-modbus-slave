@@ -114,6 +114,7 @@ public sealed class ModbusServerHost : IAsyncDisposable
     private TcpListener? tcpListener;
     private UdpClient? udpClient;
     private Task? acceptTask;
+    private Task? simulationTask;
     private long nextClientId;
     private int connectedClients;
     private int listeningPort;
@@ -176,6 +177,7 @@ public sealed class ModbusServerHost : IAsyncDisposable
                     acceptTask = Task.Run(() => AcceptLoopAsync(tcpListener, cts.Token));
                 }
                 state = ServerState.Running;
+                simulationTask = RunSimulationAsync(cts.Token);
             }
             catch (Exception ex)
             {
@@ -195,15 +197,35 @@ public sealed class ModbusServerHost : IAsyncDisposable
         }
     }
 
+    private async Task RunSimulationAsync(CancellationToken token)
+    {
+        var current = Router;
+        var engine = new SimulationEngine(current.Devices);
+        var clock = Stopwatch.StartNew();
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(10));
+        while (await timer.WaitForNextTickAsync(token).ConfigureAwait(false))
+        {
+            if (Router != current)
+            {
+                current = Router;
+                engine = new SimulationEngine(current.Devices);
+                clock.Restart();
+            }
+            if (engine.HasRules) engine.Advance(clock.ElapsedMilliseconds);
+        }
+    }
+
     public async Task StopAsync()
     {
         CancellationTokenSource? source;
-        Task? accept;
+        Task? accept, simulation;
         lock (lifecycle)
         {
             if (state is ServerState.Stopped or ServerState.Stopping) return;
             state = ServerState.Stopping;
             source = cts;
+            simulation = simulationTask;
+            simulationTask = null;
             accept = acceptTask;
             cts = null;
             acceptTask = null;
@@ -221,6 +243,8 @@ public sealed class ModbusServerHost : IAsyncDisposable
             try { client.Close(); } catch (ObjectDisposedException) { }
         if (accept is not null)
             try { await accept.ConfigureAwait(false); } catch { /* listener shutdown */ }
+        if (simulation is not null)
+            try { await simulation.ConfigureAwait(false); } catch (OperationCanceledException) { }
         Task[] running = [.. clientTasks.Values];
         if (running.Length > 0)
             try { await Task.WhenAll(running).WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false); } catch { /* timed out */ }

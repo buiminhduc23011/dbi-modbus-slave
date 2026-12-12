@@ -92,6 +92,7 @@ public sealed class ProfileSimulation
     public decimal? To { get; set; }
     public decimal? Step { get; set; }
     public bool? Loop { get; set; }
+    public List<decimal>? Pattern { get; set; }
     [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
 }
 public sealed class ProfileFault

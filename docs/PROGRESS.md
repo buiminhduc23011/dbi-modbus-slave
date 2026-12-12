@@ -49,7 +49,7 @@
 
 - [ ] **B1 — FC P1**: 08 diagnostics, 0B, 11, 16, 17, 2B/0E — golden vector + negative test cho từng cái.
 - [ ] **B2 — UDP / RTU-over-UDP / IPv6**: T5, T7, T8.
-- [ ] **B3 — Simulation engine**: S1–S7 (increment, random có seed, ramp/sine/square, toggle, per-cell, write behavior).
+- [x] **B3 — Simulation engine**: S1–S7 (increment, random có seed, ramp/sine/square, toggle, per-cell, write behavior).
 - [x] **B4 — Fault engine**: F1–F9 (delay async, drop, corrupt, duplicate, disconnect after N, silent, probability, rule engine).
 - [ ] **B5 — Observability**: O3–O6 (filter/pause, log file rotate, latency stats, decode chi tiết).
 - [ ] **B6a — UI format/scale/address base**: U8/U9/U11 (đủ 28 format, scaling, base 1, 6 digit).
@@ -73,17 +73,18 @@
 ## Known issues (còn lại)
 
 - **A8**: serial RTU/ASCII chưa có (cần `System.IO.Ports`, t1.5/t3.5, RTS, echo removal). Profile serial hiện chỉ start-fail với thông báo rõ.
-- **B3**: simulation engine chưa chạy rule; giá trị chỉ đổi khi sửa tay hoặc qua Modbus.
 - **B1**: FC 08/11/17/22/23 chưa dispatch (chỉ hiển thị tên trong traffic).
 - **A9/B2**: interop pymodbus/mbpoll/Modbus Poll và IPv6 chưa test.
 
 ## Next
 
-- Tiếp theo theo thứ tự của brief: P3/B3 simulation, P4/B1 function codes, P5/A8 serial, P6/A9 interop.
+- Tiếp theo theo thứ tự của brief: P4/B1 function codes, P5/A8 serial, P6/A9 interop.
 - Lệnh kiểm tra: `dotnet build DBI.ModbusSlave.sln -c Debug`, `dotnet test DBI.ModbusSlave.sln -c Debug --no-build`, `build/agent-check.ps1`.
 - Smoke UI: `src\DBI.ModbusSlave.App\bin\Debug\net8.0-windows\DBI.ModbusSlave.App.exe --smoke` (exit 0, log tại `%LOCALAPPDATA%\DBI\Modbus Slave\logs\startup.log`).
 
 ## Decisions
+
+- Simulation keeps its own phase and sequence across master writes. P2 commit 62337f0 passed 121 tests and smoke.
 
 - MBAP TCP/UDP routes unit 0 through the configured unit policy. An unresolved unit 0 returns gateway exception 0x0B.
 
@@ -151,3 +152,6 @@ P1.5 verification: 113 tests passed, Debug/Release 0 warnings/errors, smoke exit
 
 P2 — Fault rules run in profile order. The first matching FC/address overlap that passes probability wins. Drop executes the request and loses its reply. Silent ignores the request, including writes. Delay uses delayMs. Corrupt flips the last response byte (CRC for RTU). Duplicate emits two replies. Disconnect sends one reply and closes TCP; UDP sends one datagram. ServerOptions.FaultSeed selects a reproducible random sequence.
 P2 verification: 121 tests passed, Debug/Release 0 warnings/errors, smoke exit 0. Next P3.
+
+P3 — Simulation runs while the host is Running, at each target’s intervalMs (minimum 50). The grid highlights simulated values and shows their interval in the tooltip. A master write remains visible until the next sample. It does not reset oscillator phase, ramp or RNG. Manual targets retain writes. Restart captures current values and resets phase and seeds.
+P3 verification: 133 tests passed, Debug/Release 0 warnings/errors, smoke exit 0. Next P4.

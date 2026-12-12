@@ -30,7 +30,9 @@ public static class ProfileFactory
             value.Name, value.WordOrder, value.Scale, value.Offset, value.Unit, value.Format, value.Access,
             ProfileJson.ReadEngineeringInitial(value.Initial, value.Type, "$.device.values.initial"), value.Description));
         var simulation = profile.Simulation.Select(rule => new SimulationRule(rule.Target.Area,
-            rule.Target.Address, rule.Behavior, rule.IntervalMs));
+            rule.Target.Address, rule.Behavior.ToLowerInvariant(), rule.IntervalMs, rule.Min, rule.Max,
+            rule.Amplitude, rule.Offset, rule.PeriodMs, rule.From, rule.To, rule.Step, rule.Loop ?? true,
+            rule.Seed, rule.Pattern?.ToArray()));
         var faults = profile.Faults.Select(fault => new FaultRule(fault.FunctionCode, fault.AddressStart,
             fault.AddressEnd, (byte)(fault.ExceptionCode ?? 4), fault.Action.ToLowerInvariant(), fault.Probability, fault.DelayMs ?? 0));
         return new SlaveDevice(profile.UnitId, profile.Name, areas, profile.Enabled, profile.Description,

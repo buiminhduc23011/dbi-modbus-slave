@@ -117,15 +117,15 @@
 | ID | Tính năng | Hành vi yêu cầu | Ưu tiên | Trạng thái |
 |---|---|---|---|---|
 | S1 | Sửa tay | Ghi giá trị vào cell, áp dụng ngay cho lần đọc kế tiếp | P0 | Done |
-| S2 | Increment / decrement | Tự tăng/giảm theo bước và chu kỳ | P1 | Chưa làm |
-| S3 | Random | Ngẫu nhiên trong khoảng, seed cấu hình | P1 | Chưa làm |
-| S4 | Ramp / sine / square | Sóng theo biên độ, offset, chu kỳ | P1 | Chưa làm |
-| S5 | Pattern / toggle | Bit pattern, toggle coil theo chu kỳ | P1 | Chưa làm |
-| S6 | Per-cell behavior | Mỗi ô một behavior, interval riêng, bật/tắt | P1 | Chưa làm |
-| S7 | Write behavior | Master ghi vào: giữ, reset, follow, auto-revert sau N ms | P1 | Chưa làm |
+| S2 | Increment / decrement | Tự tăng/giảm theo bước và chu kỳ | P1 | Done |
+| S3 | Random | Ngẫu nhiên trong khoảng, seed cấu hình | P1 | Done |
+| S4 | Ramp / sine / square | Sóng theo biên độ, offset, chu kỳ | P1 | Done |
+| S5 | Pattern / toggle | Bit pattern, toggle coil theo chu kỳ | P1 | Done |
+| S6 | Per-cell behavior | Mỗi ô một behavior, interval riêng, bật/tắt | P1 | Done |
+| S7 | Write behavior | Master ghi vào: giữ, reset, follow, auto-revert sau N ms | P1 | Next simulation tick restores sequence |
 | S8 | Formula / dependency | Ô A tính từ ô B/C (ví dụ scale, offset, tổng) | P2 | Chưa làm |
 | S9 | Scenario timeline | Chuỗi bước thay đổi giá trị theo thời gian | P2 | Chưa làm |
-| S10 | Seed cố định | Chạy lại cho cùng kết quả | P2 | Chưa làm |
+| S10 | Seed cố định | Chạy lại cho cùng kết quả | P2 | Done |
 
 ---
 
@@ -249,3 +249,5 @@ P1.4 — Traffic displays Get Comm Event Counter for 0x0B and Report Server ID f
 P1.5 — The first unexpected UI exception shows the startup log location. Later exceptions are logged. Smoke mode suppresses the dialog.
 
 P2 — Fault rules run in profile order. The first matching FC/address overlap that passes probability wins. Drop executes the request and loses its reply. Silent ignores the request, including writes. Delay uses delayMs. Corrupt flips the last response byte (CRC for RTU). Duplicate emits two replies. Disconnect sends one reply and closes TCP; UDP sends one datagram. ServerOptions.FaultSeed selects a reproducible random sequence.
+
+P3 — Simulation runs while the host is Running, at each target’s intervalMs (minimum 50). The grid highlights simulated values and shows their interval in the tooltip. A master write remains visible until the next sample. It does not reset oscillator phase, ramp or RNG. Manual targets retain writes. Restart captures current values and resets phase and seeds.

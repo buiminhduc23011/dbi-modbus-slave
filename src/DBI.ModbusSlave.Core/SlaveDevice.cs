@@ -20,7 +20,10 @@ public sealed record ValueDefinition(ModbusArea Area, int Address, DataType Type
     };
 }
 
-public sealed record SimulationRule(ModbusArea Area, int Address, string Behavior, int IntervalMs);
+public sealed record SimulationRule(ModbusArea Area, int Address, string Behavior, int IntervalMs,
+    decimal? Min = null, decimal? Max = null, decimal? Amplitude = null, decimal? Offset = null,
+    int? PeriodMs = null, decimal? From = null, decimal? To = null, decimal? Step = null,
+    bool Loop = true, int? Seed = null, IReadOnlyList<decimal>? Pattern = null);
 public sealed record FaultRule(byte FunctionCode, int AddressStart, int AddressEnd, byte ExceptionCode, string Action = "exception",
     decimal Probability = 1, int DelayMs = 0)
 {

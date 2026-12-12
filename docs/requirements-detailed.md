@@ -986,3 +986,7 @@ Tham chiếu [`protocol-conformance.md`](protocol-conformance.md) mục 10. Mỗ
 | 12 | .NET version | 8 LTS |
 
 > Agent không được tự đổi default nếu chưa được duyệt.
+
+### Simulation profile parameters
+
+Use min/max and step for increment/decrement, min/max and seed for random, from/to/step for ramp, amplitude/offset/periodMs for sine/square/triangle. Constant uses from, then offset, then the starting cell value. Toggle alternates zero and one. Pattern accepts an optional numeric array named pattern (default [0, 1]). Loop defaults to true; disabling it holds the final ramp or pattern value, or clamps increment/decrement at the configured bound. Values use engineering units for typed cells. Each sample writes the full cell under the device lock. An unrepresentable sample retains the last value.

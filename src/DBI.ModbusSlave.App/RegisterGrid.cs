@@ -72,6 +72,8 @@ internal sealed class RegisterGrid : UserControl
             .ToDictionary(group => group.Key, group => group.OrderByDescending(item => item.Width).First());
         // Continuation addresses are precomputed once: scanning every definition per row froze the UI
         // on devices with many multi-register values.
+        var simulated = device.Simulation.Where(rule => rule.Area == targetArea && rule.Behavior != "manual")
+            .ToLookup(rule => rule.Address);
         var continuationAddresses = new HashSet<int>();
         foreach (var (startAddress, definition) in definitions)
             for (int offset = 1; offset < definition.Width; offset++)
@@ -118,6 +120,11 @@ internal sealed class RegisterGrid : UserControl
                     row.Cells[5].ReadOnly = true;
                     row.Cells[6].Value = (isDefinitionStart ? definition!.Access : block.Access).ToString();
                     row.Cells[6].ReadOnly = true;
+                }
+                if (simulated[address].FirstOrDefault() is { } rule)
+                {
+                    row.Cells[ValueColumn].Style.BackColor = Color.LightCyan;
+                    row.Cells[ValueColumn].ToolTipText = $"Simulation: {rule.Behavior}, every {rule.IntervalMs} ms while running";
                 }
                 if (continuation) row.DefaultCellStyle.ForeColor = SystemColors.GrayText;
             }
