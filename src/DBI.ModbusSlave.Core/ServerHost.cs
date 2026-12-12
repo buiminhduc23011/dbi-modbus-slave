@@ -21,6 +21,8 @@ public sealed record ServerOptions
     public UnitPolicy UnitPolicy { get; init; } = UnitPolicy.Strict;
     public byte DefaultUnit { get; init; } = 1;
     public bool ExceptionOnMiss { get; init; }
+    public TransportProfile? SerialSettings { get; init; }
+    public Func<TransportProfile, ISerialLine>? OpenSerial { get; init; }
     public int? FaultSeed { get; init; }
     public int ResponseDelayMs { get; init; }
     public IReadOnlyDictionary<byte, byte>? UnitMap { get; init; }
@@ -114,6 +116,7 @@ public sealed class ModbusServerHost : IAsyncDisposable
     private CancellationTokenSource? cts;
     private TcpListener? tcpListener;
     private UdpClient? udpClient;
+    private ISerialLine? serialLine;
     private Task? acceptTask;
     private Task? simulationTask;
     private long nextClientId;
@@ -164,18 +167,26 @@ public sealed class ModbusServerHost : IAsyncDisposable
                 ValidateOptions(options);
                 IPAddress address = ResolveBindAddress(options.BindAddress);
                 cts = new CancellationTokenSource();
-                if (options.Transport is TransportKind.Udp or TransportKind.RtuOverUdp)
+                var token = cts.Token;
+                if (options.Transport is TransportKind.Rtu or TransportKind.Ascii)
+                {
+                    var settings = options.SerialSettings ?? new TransportProfile();
+                    var line = options.OpenSerial!(settings);
+                    serialLine = line;
+                    acceptTask = Task.Run(() => RunSerialAsync(line, settings, token));
+                }
+                else if (options.Transport is TransportKind.Udp or TransportKind.RtuOverUdp)
                 {
                     udpClient = new UdpClient(new IPEndPoint(address, options.Port));
                     Volatile.Write(ref listeningPort, ((IPEndPoint)udpClient.Client.LocalEndPoint!).Port);
-                    acceptTask = Task.Run(() => RunUdpLoopAsync(udpClient, cts.Token));
+                    acceptTask = RunUdpLoopAsync(udpClient, token);
                 }
                 else
                 {
                     tcpListener = new TcpListener(address, options.Port);
                     tcpListener.Start(64);
                     Volatile.Write(ref listeningPort, ((IPEndPoint)tcpListener.LocalEndpoint).Port);
-                    acceptTask = Task.Run(() => AcceptLoopAsync(tcpListener, cts.Token));
+                    acceptTask = AcceptLoopAsync(tcpListener, token);
                 }
                 state = ServerState.Running;
                 simulationTask = RunSimulationAsync(cts.Token);
@@ -289,7 +300,7 @@ public sealed class ModbusServerHost : IAsyncDisposable
 
     private static void ValidateOptions(ServerOptions value)
     {
-        if (value.Transport is TransportKind.Rtu or TransportKind.Ascii)
+        if (value.Transport is (TransportKind.Rtu or TransportKind.Ascii) && value.OpenSerial is null)
             throw new NotSupportedException("Serial RTU/ASCII transports are not available in the network server.");
         if (value.Port is < 0 or > 65535) throw new ArgumentOutOfRangeException(nameof(value.Port), "Port must be between 0 and 65535.");
         if (value.MaxClients is < 1 or > 256) throw new ArgumentOutOfRangeException(nameof(value.MaxClients), "Max clients must be between 1 and 256.");
@@ -310,6 +321,8 @@ public sealed class ModbusServerHost : IAsyncDisposable
     {
         try { tcpListener?.Stop(); } catch (ObjectDisposedException) { }
         try { udpClient?.Dispose(); } catch (ObjectDisposedException) { }
+        serialLine?.Dispose();
+        serialLine = null;
         tcpListener = null;
         udpClient = null;
     }
@@ -447,7 +460,7 @@ public sealed class ModbusServerHost : IAsyncDisposable
         if (options.ResponseDelayMs > 0) await Task.Delay(options.ResponseDelayMs, ct).ConfigureAwait(false);
         if (action == "delay") await Task.Delay(fault!.DelayMs, ct).ConfigureAwait(false);
         byte[] response = transaction.HasValue ? Mbap.Encode(transaction.Value, unit, reply)
-            : SerialFrame.Encode(unit, reply, ascii: false);
+            : SerialFrame.Encode(unit, reply, ascii: options.Transport == TransportKind.Ascii);
         if (action == "corrupt") response[^1] ^= 1;
         int copies = action == "duplicate" ? 2 : 1;
         for (int i = 0; i < copies; i++)
@@ -457,6 +470,69 @@ public sealed class ModbusServerHost : IAsyncDisposable
             RecordResponse(response.Length, reply, unit, function, start, quantity, response, endpoint, started);
         }
         return action == "disconnect";
+    }
+
+    private async Task RunSerialAsync(ISerialLine line, TransportProfile settings, CancellationToken ct)
+    {
+        bool ascii = options.Transport == TransportKind.Ascii;
+        var receiver = new SerialReceiver(settings, ascii);
+        var echoes = new Queue<byte[]>();
+        TimeSpan observed = default, echoDeadline = default;
+        async ValueTask Send(byte[] bytes)
+        {
+            if (settings.RtsToggle) line.SetRts(true);
+            try { await line.WriteAndDrainAsync(bytes, ct).ConfigureAwait(false); }
+            finally
+            {
+                if (settings.RtsToggle)
+                    try { line.SetRts(false); } catch (Exception) when (ct.IsCancellationRequested) { }
+            }
+            if (settings.RemoveEcho)
+            {
+                echoes.Enqueue(bytes);
+                echoDeadline = observed + TimeSpan.FromMilliseconds(25 + 12000.0 * bytes.Length / settings.BaudRate);
+            }
+        }
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                var sample = await line.ReadAsync(ct).ConfigureAwait(false);
+                observed = sample.Timestamp;
+                if (observed > echoDeadline) echoes.Clear();
+                foreach (var (frame, valid) in receiver.Receive(sample))
+                {
+                    if (echoes.TryPeek(out var echo) && valid && frame.AsSpan().SequenceEqual(echo))
+                    {
+                        echoes.Dequeue();
+                        continue;
+                    }
+                    echoes.Clear();
+                    byte[]? body = valid ? SerialFrame.Decode(frame, ascii) : null;
+                    if (body is null)
+                    {
+                        Router.RecordInvalidFrame();
+                        Interlocked.Increment(ref drops);
+                        RecordTraffic(false, settings.SerialPort, 0, 0, -1, -1, "Invalid serial frame", frame, 0);
+                        continue;
+                    }
+                    await RespondAsync(frame, body[0], body[1..], null, settings.SerialPort, Send, ct).ConfigureAwait(false);
+                }
+            }
+        }
+        catch (Exception) when (ct.IsCancellationRequested) { }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException)
+        {
+            lock (lifecycle)
+            {
+                if (ct.IsCancellationRequested) return;
+                cts?.Cancel();
+                CleanupListener();
+                lastError = ex.Message;
+                state = ServerState.Faulted;
+            }
+            StateChanged?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     private async Task RunUdpLoopAsync(UdpClient client, CancellationToken ct)

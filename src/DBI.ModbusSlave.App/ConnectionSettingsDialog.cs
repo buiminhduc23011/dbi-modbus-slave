@@ -38,7 +38,7 @@ internal static class ConnectionSettingsDialog
         var note = new Label
         {
             AutoSize = true, MaximumSize = new Size(380, 0), ForeColor = SystemColors.GrayText,
-            Text = "Port 0 asks the OS for a free port. Unit map is only used by the map policy. Serial RTU/ASCII adapters are not implemented in this build."
+            Text = "Port 0 asks the OS for a free port. Unit map is only used by the map policy."
         };
 
         dialog.Row("Transport", transport);
@@ -49,18 +49,36 @@ internal static class ConnectionSettingsDialog
         dialog.Row("Unit map", unitMap);
         dialog.Row("", keepAlive);
         dialog.Row("Idle timeout (ms)", idle);
+        var serialPort = new TextBox { Text = current.SerialPort, Width = 160 };
+        var baud = new NumericUpDown { Minimum = 300, Maximum = 921600, Value = Math.Clamp(current.BaudRate, 300, 921600) };
+        var dataBits = new NumericUpDown { Minimum = 7, Maximum = 8, Value = Math.Clamp(current.DataBits, 7, 8) };
+        var stopBits = new NumericUpDown { Minimum = 1, Maximum = 2, Value = Math.Clamp(current.StopBits, 1, 2) };
+        var parity = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
+        parity.Items.AddRange(["none", "even", "odd"]);
+        parity.SelectedItem = current.Parity?.ToLowerInvariant() ?? "none";
+        var rts = new CheckBox { Text = "Toggle RTS during transmission", Checked = current.RtsToggle, AutoSize = true };
+        var echo = new CheckBox { Text = "Remove local echo", Checked = current.RemoveEcho, AutoSize = true };
+        dialog.Row("Serial port", serialPort);
+        dialog.Row("Baud rate", baud);
+        dialog.Row("Data bits", dataBits);
+        dialog.Row("Parity", parity);
+        dialog.Row("Stop bits", stopBits);
+        dialog.Row("", rts);
+        dialog.Row("", echo);
+        void UpdateFields()
+        {
+            bool serial = ((KindItem)transport.SelectedItem!).Kind is TransportKind.Rtu or TransportKind.Ascii;
+            foreach (Control control in new Control[] { serialPort, baud, dataBits, parity, stopBits, rts, echo }) control.Enabled = serial;
+            foreach (Control control in new Control[] { bind, port, maxClients, keepAlive, idle, policy, unitMap }) control.Enabled = !serial;
+        }
+        transport.SelectedIndexChanged += (_, _) => UpdateFields();
+        UpdateFields();
         dialog.Row("", note);
 
         TransportProfile? result = null;
         dialog.AcceptButton = dialog.Button("OK", () =>
         {
             var kind = ((KindItem)transport.SelectedItem!).Kind;
-            if (kind is TransportKind.Rtu or TransportKind.Ascii)
-            {
-                MessageBox.Show(dialog, "Serial RTU/ASCII transports are not available yet. Choose TCP, UDP, RTU over TCP or RTU over UDP.",
-                    "Connection Settings", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
             string address = bind.Text.Trim();
             if (address.Length > 0 && address is not ("*" or "localhost") && !IPAddress.TryParse(address, out _))
             {
@@ -116,6 +134,9 @@ internal static class ConnectionSettingsDialog
                 KeepAlive = keepAlive.Checked,
                 IdleTimeoutMs = (int)idle.Value,
                 UnitMap = parsedMap,
+                SerialPort = serialPort.Text.Trim(), BaudRate = (int)baud.Value, StopBits = (int)stopBits.Value,
+                DataBits = (int)dataBits.Value, Parity = parity.SelectedItem?.ToString() ?? "none",
+                RtsToggle = rts.Checked, RemoveEcho = echo.Checked, AsciiCharTimeoutMs = current.AsciiCharTimeoutMs,
                 Extra = current.Extra
             };
             dialog.DialogResult = DialogResult.OK;
@@ -132,7 +153,7 @@ internal static class ConnectionSettingsDialog
 
     private sealed record KindItem(TransportKind Kind)
     {
-        public override string ToString() => ServerOptions.DisplayName(Kind) + (Kind is TransportKind.Rtu or TransportKind.Ascii ? " (not supported)" : "");
+        public override string ToString() => ServerOptions.DisplayName(Kind);
     }
 
     private static TransportKind Kind(this TransportProfile profile)

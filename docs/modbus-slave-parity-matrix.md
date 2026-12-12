@@ -26,8 +26,8 @@
 |---|---|---|---|---|
 | T1 | Modbus TCP server | MBAP header, protocol ID = 0, port và bind address cấu hình, port 0 cho ephemeral | P0 | Done |
 | T2 | Nhiều TCP client | Phục vụ đồng thời nhiều connection; mỗi connection giữ thứ tự response | P0 | Done |
-| T3 | Serial RTU | COM port, baud 300–921600, data bits 7/8, parity none/odd/even, stop 1/2, RTS toggle | P0 | Chưa làm |
-| T4 | Serial ASCII | Frame `:` + hex + LRC + CRLF; timeout ký tự | P0 | Chưa làm |
+| T3 | Serial RTU | COM port, baud 300–921600, data bits 7/8, parity none/odd/even, stop 1/2, RTS toggle | P0 | Fake serial line verified; USB-RS485 pending |
+| T4 | Serial ASCII | Frame `:` + hex + LRC + CRLF; timeout ký tự | P0 | Fake serial line verified; USB-RS485 pending |
 | T5 | Modbus UDP | MBAP + PDU trên UDP; bind/port cấu hình | P1 | Done |
 | T6 | RTU over TCP | RTU ADU (unit + PDU + CRC) trong TCP | P0 | Done |
 | T7 | RTU over UDP | RTU ADU trong UDP | P1 | Done |
@@ -253,3 +253,5 @@ P2 — Fault rules run in profile order. The first matching FC/address overlap t
 P3 — Simulation runs while the host is Running, at each target’s intervalMs (minimum 50). The grid highlights simulated values and shows their interval in the tooltip. A master write remains visible until the next sample. It does not reset oscillator phase, ramp or RNG. Manual targets retain writes. Restart captures current values and resets phase and seeds.
 
 P4 — FC07, FC08 Return Query Data, FC0B, FC11, FC16, FC17 and FC2B/0E are available on the host. FC17 validates both ranges and writes before reading under the device lock.
+
+P5 — Select RTU or ASCII in Connection Settings and set the serial port, baud, bits, parity, stop bits, RTS and local echo. CLI: dotnet run --project src/DBI.ModbusSlave.Cli -- run profile.json. Serial unit 0 broadcasts FC5/6/15/16 without a reply; other unmatched IDs are silent. Core uses ISerialLine. App and CLI open the hardware port using System.IO.Ports.

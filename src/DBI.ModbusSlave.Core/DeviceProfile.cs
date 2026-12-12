@@ -24,6 +24,14 @@ public sealed class TransportProfile
     public string UnitIdPolicy { get; set; } = "strict";
     public bool KeepAlive { get; set; } = true;
     public int IdleTimeoutMs { get; set; }
+    public string SerialPort { get; set; } = "COM1";
+    public int BaudRate { get; set; } = 9600;
+    public int DataBits { get; set; } = 8;
+    public string Parity { get; set; } = "none";
+    public int StopBits { get; set; } = 1;
+    public bool RtsToggle { get; set; }
+    public bool RemoveEcho { get; set; }
+    public int AsciiCharTimeoutMs { get; set; } = 1000;
     /// <summary>Optional map from requested unit ID to served unit ID, used by the map policy. Keys are decimal unit IDs.</summary>
     public Dictionary<string, int> UnitMap { get; set; } = [];
     [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
@@ -177,6 +185,17 @@ public static class ProfileJson
             throw new ProfileValidationException("$.transport.maxClients", "Max clients must be between 1 and 256.");
         if (transport.IdleTimeoutMs < 0)
             throw new ProfileValidationException("$.transport.idleTimeoutMs", "Idle timeout must not be negative.");
+        if (kind is TransportKind.Rtu or TransportKind.Ascii)
+        {
+            if (string.IsNullOrWhiteSpace(transport.SerialPort)) throw new ProfileValidationException("$.transport.serialPort", "Port name required.");
+            if (transport.BaudRate is < 300 or > 921600) throw new ProfileValidationException("$.transport.baudRate", "Expected 300..921600.");
+            if (transport.DataBits is not (7 or 8) || kind == TransportKind.Rtu && transport.DataBits != 8)
+                throw new ProfileValidationException("$.transport.dataBits", "RTU requires 8 data bits. ASCII supports 7 or 8.");
+            if (transport.Parity?.ToLowerInvariant() is not ("none" or "odd" or "even"))
+                throw new ProfileValidationException("$.transport.parity", "Expected none, even or odd.");
+            if (transport.StopBits is not (1 or 2)) throw new ProfileValidationException("$.transport.stopBits", "Expected 1 or 2.");
+            if (transport.AsciiCharTimeoutMs < 1) throw new ProfileValidationException("$.transport.asciiCharTimeoutMs", "Timeout must be positive.");
+        }
         string policy = (transport.UnitIdPolicy ?? "").Replace("-", "").Trim();
         if (!policy.Equals("strict", StringComparison.OrdinalIgnoreCase)
             && !policy.Equals("ignoreUnitId", StringComparison.OrdinalIgnoreCase)

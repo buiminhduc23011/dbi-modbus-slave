@@ -121,7 +121,7 @@ internal sealed partial class MainForm : Form
         file.DropDownItems.Add(new ToolStripMenuItem("E&xit", null, (_, _) => Close()));
 
         var connection = new ToolStripMenuItem("&Connection");
-        menuStart.Click += (_, _) => StartServer();
+        menuStart.Click += async (_, _) => await StartServerAsync();
         menuStop.Click += (_, _) => _ = StopServerAsync();
         connection.DropDownItems.Add(menuStart);
         connection.DropDownItems.Add(menuStop);
@@ -148,7 +148,7 @@ internal sealed partial class MainForm : Form
 
         toolbar.GripStyle = ToolStripGripStyle.Hidden;
         toolbar.Padding = new Padding(4, 2, 4, 2);
-        btnStart.Click += (_, _) => StartServer();
+        btnStart.Click += async (_, _) => await StartServerAsync();
         btnStop.Click += (_, _) => _ = StopServerAsync();
         btnSettings.Click += (_, _) => _ = EditSettingsAsync();
         toolbar.Items.AddRange([btnStart, btnStop, btnSettings, new ToolStripSeparator()]);
@@ -259,7 +259,7 @@ internal sealed partial class MainForm : Form
             // Validate and build the replacement before touching the running profile.
             created = ProfileFactory.CreateDevices(next);
             if (workspace is not null) WorkspaceFile.ApplyData(workspace, created);
-            options = CreateOptions(next.Transport);
+            options = DBI.ModbusSlave.Serial.SerialPortLine.CreateOptions(next.Transport);
         }
         catch (Exception ex) when (ex is ProfileValidationException or ArgumentException or NotSupportedException or IOException)
         {
@@ -291,33 +291,8 @@ internal sealed partial class MainForm : Form
             RestoreSelection(new WorkspaceSelection { UnitId = previous.Unit, Area = previous.Area });
         UpdateTitle();
         UpdateServerUi();
-        if (restart && wasRunning) StartServer();
+        if (restart && wasRunning) await StartServerAsync();
         return true;
-    }
-
-    private static ServerOptions CreateOptions(TransportProfile transport)
-    {
-        var map = new Dictionary<byte, byte>();
-        foreach (var (key, value) in transport.UnitMap ?? [])
-            if (byte.TryParse(key, out byte source) && value is >= 0 and <= 255)
-                map[source] = (byte)value;
-        string policy = (transport.UnitIdPolicy ?? "strict").Replace("-", "").ToLowerInvariant();
-        return new ServerOptions
-        {
-            Transport = ServerOptions.ParseTransport(transport.Type),
-            BindAddress = transport.BindAddress ?? "0.0.0.0",
-            Port = transport.Port,
-            MaxClients = transport.MaxClients,
-            IdleTimeoutMs = transport.IdleTimeoutMs,
-            KeepAlive = transport.KeepAlive,
-            UnitPolicy = policy switch
-            {
-                "ignoreunitid" or "ignore" => UnitPolicy.IgnoreUnitId,
-                "map" => UnitPolicy.Map,
-                _ => UnitPolicy.Strict
-            },
-            UnitMap = map.Count > 0 ? map : null
-        };
     }
 
     private void RebuildTree()
@@ -443,10 +418,12 @@ internal sealed partial class MainForm : Form
         else UpdateServerUi();
     }
 
-    private void StartServer()
+    private async Task StartServerAsync()
     {
         if (host is null) return;
-        StartResult result = host.Start();
+        var starting = host;
+        StartResult result = await Task.Run(starting.Start);
+        if (host != starting || closing) return;
         if (!result.Success)
         {
             SetHint("Start failed: " + result.Error);
@@ -455,7 +432,7 @@ internal sealed partial class MainForm : Form
         }
         else
         {
-            SetHint($"Listening on {ServerOptions.DisplayName(host.Options.Transport)} port {host.ListeningPort}.");
+            SetHint($"Listening on {ServerOptions.DisplayName(host.Options.Transport)} {(host.Options.Transport is TransportKind.Rtu or TransportKind.Ascii ? profile.Transport.SerialPort : host.ListeningPort.ToString())}.");
         }
         UpdateServerUi();
     }
@@ -489,6 +466,7 @@ internal sealed partial class MainForm : Form
         };
         lblEndpoint.Text = host is null
             ? ""
+            : host.Options.Transport is TransportKind.Rtu or TransportKind.Ascii ? $"{host.Options.Transport} {profile.Transport.SerialPort}"
             : $"{ServerOptions.DisplayName(host.Options.Transport)} {host.Options.BindAddress}:{(state == ServerState.Running ? host.ListeningPort : host.Options.Port)}";
         bool running = state == ServerState.Running;
         bool canStart = host is not null && (state is ServerState.Stopped or ServerState.Faulted);
@@ -863,7 +841,7 @@ internal sealed partial class MainForm : Form
         {
             profile.Transport.Port = 0;
             host.DisposeAsync().AsTask().GetAwaiter().GetResult();
-            host = new ModbusServerHost(ProfileFactory.CreateDevices(profile), CreateOptions(profile.Transport));
+            host = new ModbusServerHost(ProfileFactory.CreateDevices(profile), DBI.ModbusSlave.Serial.SerialPortLine.CreateOptions(profile.Transport));
             StartResult start = host.Start();
             if (!start.Success) return "start failed: " + start.Error;
             int port = host.ListeningPort;

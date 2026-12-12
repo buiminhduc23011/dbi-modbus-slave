@@ -65,6 +65,13 @@ public static class SerialFrame
 
     public static byte[]? Process(DeviceRouter router, ReadOnlySpan<byte> frame, bool ascii)
     {
+        var body = Decode(frame, ascii);
+        if (body is null) { router.RecordInvalidFrame(); return null; }
+        return Respond(router, body, ascii);
+    }
+
+    internal static byte[]? Decode(ReadOnlySpan<byte> frame, bool ascii)
+    {
         if (ascii)
         {
             if (frame.Length is >= 9 and <= 513 && frame[0] == ':' && frame[^2..].SequenceEqual("\r\n"u8))
@@ -72,14 +79,13 @@ public static class SerialFrame
                 try
                 {
                     byte[] decoded = Convert.FromHexString(Encoding.ASCII.GetString(frame[1..^2]));
-                    if (Lrc(decoded) == 0) return Respond(router, decoded.AsSpan(..^1), true);
+                    if (Lrc(decoded) == 0) return decoded[..^1];
                 }
                 catch (FormatException) { /* Invalid hexadecimal frame. */ }
             }
         }
         else if (frame.Length is >= 4 and <= 256 && Crc16(frame) == 0)
-            return Respond(router, frame[..^2], false);
-        router.RecordInvalidFrame();
+            return frame[..^2].ToArray();
         return null;
     }
 

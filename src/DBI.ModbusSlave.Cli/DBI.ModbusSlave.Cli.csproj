@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <Compile Include="..\SerialPortLine.cs" Link="SerialPortLine.cs" />
+    <PackageReference Include="System.IO.Ports" Version="9.0.8" />
     <ProjectReference Include="..\DBI.ModbusSlave.Core\DBI.ModbusSlave.Core.csproj" />
   </ItemGroup>
 

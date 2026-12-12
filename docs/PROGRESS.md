@@ -42,7 +42,7 @@
 - [x] **A5 — MVP UI**: device tree, grid 4 vùng, sửa trực tiếp, Start/Stop, status bar, traffic tab ring buffer (pause/clear/copy/save), statistics, profile I/O, device manager, connection settings.
 - [x] **A6 — Workspace + recent**: `.dbislave` lưu profile + giá trị runtime + selection, ghi atomic + backup `.bak`, recent.json max 10 dedupe cho cả profile và workspace, file hỏng tự thử backup.
 - [x] **A7 — CSV register map**: import/export UTF-8, invariant culture, lỗi kèm số dòng; thay thế value definitions của device đang chọn và validate lại theo block.
-- [ ] **A8 — Serial RTU + ASCII**: unit filter, CRC/LRC, t1.5/t3.5, RTS, echo removal, broadcast unit 0; test bằng fake stream, không cần phần cứng.
+- [x] **A8 — Serial RTU + ASCII**: unit filter, CRC/LRC, t1.5/t3.5, RTS, echo removal, broadcast unit 0; test bằng fake stream, không cần phần cứng.
 - [ ] **A9 — Integration + interop**: test TCP in-process; script pymodbus/mbpoll nếu có, nếu không ghi rõ "skipped + lệnh chạy".
 
 ### Phase B — P1 parity (chỉ sau khi Phase A xong)
@@ -72,12 +72,11 @@
 
 ## Known issues (còn lại)
 
-- **A8**: serial RTU/ASCII chưa có (cần `System.IO.Ports`, t1.5/t3.5, RTS, echo removal). Profile serial hiện chỉ start-fail với thông báo rõ.
 - **A9/B2**: interop pymodbus/mbpoll/Modbus Poll và IPv6 chưa test.
 
 ## Next
 
-- Tiếp theo theo thứ tự của brief: P5/A8 serial, P6/A9 interop.
+- Tiếp theo theo thứ tự của brief: P6/A9 interop.
 - Lệnh kiểm tra: `dotnet build DBI.ModbusSlave.sln -c Debug`, `dotnet test DBI.ModbusSlave.sln -c Debug --no-build`, `build/agent-check.ps1`.
 - Smoke UI: `src\DBI.ModbusSlave.App\bin\Debug\net8.0-windows\DBI.ModbusSlave.App.exe --smoke` (exit 0, log tại `%LOCALAPPDATA%\DBI\Modbus Slave\logs\startup.log`).
 
@@ -159,3 +158,8 @@ P4 — FC07, FC08 Return Query Data, FC0B, FC11, FC16, FC17 and FC2B/0E are avai
 
 P3 commit 94562af, 133 tests passed, smoke exit 0.
 P4 verification: 154 tests passed, Debug/Release 0 warnings/errors, smoke exit 0. Next P5.
+
+P5 — Select RTU or ASCII in Connection Settings and set the serial port, baud, bits, parity, stop bits, RTS and local echo. CLI: dotnet run --project src/DBI.ModbusSlave.Cli -- run profile.json. Serial unit 0 broadcasts FC5/6/15/16 without a reply; other unmatched IDs are silent. Core uses ISerialLine. App and CLI open the hardware port using System.IO.Ports.
+
+P4 commit 5f1dee8, 154 tests passed, smoke exit 0. USB-RS485 timing, physical echo and direction control remain hardware checks.
+P5 verification: 156 tests passed, Debug/Release 0 warnings/errors, smoke exit 0. Next P6.
