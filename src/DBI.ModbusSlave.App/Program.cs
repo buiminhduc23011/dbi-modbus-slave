@@ -14,10 +14,19 @@ static class Program
     {
         ApplicationConfiguration.Initialize();
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
-        Application.ThreadException += (_, e) => Log("UI thread", e.Exception);
+        bool smoke = args.Contains("--smoke", StringComparer.OrdinalIgnoreCase);
+        bool notified = false;
+        Application.ThreadException += (_, e) =>
+        {
+            Log("UI thread", e.Exception);
+            if (smoke || notified) return;
+            notified = true;
+            MessageBox.Show("An unexpected error interrupted the current action. You can continue using the app." +
+                "\n\nDiagnostic log:\n" + LogPath, "DBI Modbus Slave", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        };
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log("Unhandled", e.ExceptionObject as Exception);
 
-        if (args.Contains("--smoke", StringComparer.OrdinalIgnoreCase))
+        if (smoke)
         {
             try
             {

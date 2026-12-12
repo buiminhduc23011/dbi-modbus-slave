@@ -15,7 +15,7 @@
 |---|---|
 | Phase 0 | DONE — solution, Core PDU, conformance tests, WinForms shell, CLI shell, installer script |
 | `dotnet build` | pass (0 warnings, 0 errors) |
-| `dotnet test` | 104 passed, 0 failed |
+| `dotnet test` | 113 passed, 0 failed |
 | Transport | TCP, UDP, RTU-over-TCP, RTU-over-UDP; max clients, idle timeout, port 0, partial read, per-connection ordering |
 | UI | device tree + 4 area grids + direct edit + Start/Stop + status bar + traffic (filter/pause/copy/CSV) + statistics + profile I/O + device manager + connection settings |
 | CLI | chỉ in version (chưa làm A6/B7) |
@@ -77,11 +77,10 @@
 - **B4**: fault engine mới thực thi action `exception`; `delay`, `drop`, `corrupt`, `duplicate`, `silent`, `disconnect` và `probability` chưa chạy (rule `delay` trong demo hiện bị bỏ qua thay vì trả exception sai).
 - **B1**: FC 08/11/17/22/23 chưa dispatch (chỉ hiển thị tên trong traffic).
 - **A9/B2**: interop pymodbus/mbpoll/Modbus Poll và IPv6 chưa test.
-- **Minor**: UI thread exception chỉ ghi log, không hiện dialog.
 
 ## Next
 
-- Bắt đầu **A8** (serial RTU/ASCII) hoặc **A9** (integration/interop) — thứ tự backlog.
+- Tiếp theo theo thứ tự của brief: P2/B4 fault engine, P3/B3 simulation, P4/B1 function codes, P5/A8 serial, P6/A9 interop.
 - Lệnh kiểm tra: `dotnet build DBI.ModbusSlave.sln -c Debug`, `dotnet test DBI.ModbusSlave.sln -c Debug --no-build`, `build/agent-check.ps1`.
 - Smoke UI: `src\DBI.ModbusSlave.App\bin\Debug\net8.0-windows\DBI.ModbusSlave.App.exe --smoke` (exit 0, log tại `%LOCALAPPDATA%\DBI\Modbus Slave\logs\startup.log`).
 
@@ -145,3 +144,8 @@ P1.3 verification: 107 tests passed, Debug/Release 0 warnings/errors, smoke exit
 
 P1.4 — Traffic displays Get Comm Event Counter for 0x0B and Report Server ID for 0x11.
 P1.4 verification: 113 tests passed, Debug/Release 0 warnings/errors, smoke exit 0. Next P1.5.
+
+P1.5 — The first unexpected UI exception shows the startup log location. Later exceptions are logged. Smoke mode suppresses the dialog.
+
+P1 commits: P1.1 3a42a97 (104 tests), P1.2 fd09248 (105), P1.3 683ca2 (107), P1.4 65626c3 (113).
+P1.5 verification: 113 tests passed, Debug/Release 0 warnings/errors, smoke exit 0. Next P2/B4.
