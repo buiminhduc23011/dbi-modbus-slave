@@ -32,8 +32,9 @@ public static class RtuFramer
         }
         else if (function == 23)
         {
+            // unit + fc + read start/qty + write start/qty + byte count + data + crc
             if (buffer.Length < 11) return RtuFrameStatus.NeedMore;
-            total = 11 + buffer[9];
+            total = 13 + buffer[10];
         }
         if (total == 0)
         {

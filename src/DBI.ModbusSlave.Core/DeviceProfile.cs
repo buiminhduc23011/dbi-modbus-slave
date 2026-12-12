@@ -263,7 +263,8 @@ public static class ProfileJson
         Dictionary<ModbusArea, List<(int Start, int End)>> coverage)
     {
         if (device.Values is null) throw new ProfileValidationException(path + ".values", "Values must be an array.");
-        var ends = new Dictionary<ModbusArea, int>();
+        // Value definitions are unordered: track occupied ranges per area instead of a running end.
+        var ranges = new Dictionary<ModbusArea, List<(int Start, int End)>>();
         for (int j = 0; j < device.Values.Count; j++)
         {
             ProfileValue value = device.Values[j] ?? throw new ProfileValidationException($"{path}.values[{j}]", "Value must be an object.");
@@ -285,9 +286,11 @@ public static class ProfileJson
             };
             if (value.Address < 0 || value.Address > 65536 - width || !Covers(coverage, value.Area, value.Address, width))
                 throw new ProfileValidationException(valuePath + ".address", "Value must fit inside one declared block.");
-            if (ends.TryGetValue(value.Area, out int previousEnd) && value.Address < previousEnd)
+            if (!ranges.TryGetValue(value.Area, out var occupied)) ranges[value.Area] = occupied = [];
+            int valueEnd = value.Address + width;
+            if (occupied.Any(range => value.Address < range.End && valueEnd > range.Start))
                 throw new ProfileValidationException(valuePath + ".address", "Values overlap.");
-            ends[value.Area] = value.Address + width;
+            occupied.Add((value.Address, valueEnd));
             decimal initial = ReadEngineeringInitial(value.Initial, value.Type, valuePath + ".initial");
             var definition = new ValueDefinition(value.Area, value.Address, value.Type, value.Name, value.WordOrder,
                 value.Scale, value.Offset, value.Unit, value.Format, value.Access, initial, value.Description);

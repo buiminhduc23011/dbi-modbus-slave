@@ -21,7 +21,7 @@ public sealed record ValueDefinition(ModbusArea Area, int Address, DataType Type
 }
 
 public sealed record SimulationRule(ModbusArea Area, int Address, string Behavior, int IntervalMs);
-public sealed record FaultRule(byte FunctionCode, int AddressStart, int AddressEnd, byte ExceptionCode);
+public sealed record FaultRule(byte FunctionCode, int AddressStart, int AddressEnd, byte ExceptionCode, string Action = "exception");
 public sealed record DataChange(ModbusArea Area, int Start, int Count);
 
 public sealed class SlaveDevice

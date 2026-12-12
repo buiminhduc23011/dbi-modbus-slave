@@ -68,6 +68,12 @@ internal sealed class RegisterGrid : UserControl
             .Where(item => item.Area == targetArea)
             .GroupBy(item => item.Address)
             .ToDictionary(group => group.Key, group => group.OrderByDescending(item => item.Width).First());
+        // Continuation addresses are precomputed once: scanning every definition per row froze the UI
+        // on devices with many multi-register values.
+        var continuationAddresses = new HashSet<int>();
+        foreach (var (startAddress, definition) in definitions)
+            for (int offset = 1; offset < definition.Width; offset++)
+                continuationAddresses.Add(startAddress + offset);
         var blocks = device.Areas.Where(block => block.Area == targetArea).OrderBy(block => block.Start).ToArray();
         int total = blocks.Sum(block => block.Length);
         int created = 0;
@@ -80,8 +86,7 @@ internal sealed class RegisterGrid : UserControl
                 ValueDefinition? definition = null;
                 bool isDefinitionStart = definitions.TryGetValue(address, out var found);
                 if (isDefinitionStart) definition = found;
-                bool continuation = !isDefinitionStart && definitions.Any(pair =>
-                    pair.Value.Area == targetArea && address > pair.Key && address < pair.Key + pair.Value.Width);
+                bool continuation = !isDefinitionStart && continuationAddresses.Contains(address);
                 if (continuation) definition = null;
                 var info = new RowInfo(address, block.Start, block.Length, isDefinitionStart ? definition : null,
                     continuation, bits);

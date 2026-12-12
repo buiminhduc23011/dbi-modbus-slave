@@ -252,14 +252,25 @@ internal sealed class DeviceManagerDialog : Form
                     ModbusArea.HoldingRegisters => "holdingRegisters",
                     _ => "inputRegisters"
                 };
+                // Preserve the existing initial/fill pattern and extension data when the area survives.
+                ProfileArea? previousArea = device.Areas
+                    .Where(pair => Enum.TryParse<ModbusArea>(pair.Key, true, out var parsed) && parsed == area)
+                    .Select(pair => pair.Value)
+                    .FirstOrDefault();
+                ProfileBlock? previousBlock = previousArea?.Blocks.FirstOrDefault();
                 areas[key] = new ProfileArea
                 {
+                    Extra = previousArea?.Extra,
                     Blocks = [new ProfileBlock
                     {
                         Start = (int)editor.Start.Value,
                         Length = length,
                         Access = (AccessMode)editor.Access.SelectedItem!,
-                        Initial = SlaveDevice.IsBit(area) ? JsonSerializer.SerializeToElement(false) : JsonSerializer.SerializeToElement(0)
+                        Initial = previousBlock?.Initial ?? (SlaveDevice.IsBit(area)
+                            ? JsonSerializer.SerializeToElement(false)
+                            : JsonSerializer.SerializeToElement(0)),
+                        FillPattern = previousBlock?.FillPattern,
+                        Extra = previousBlock?.Extra
                     }]
                 };
             }

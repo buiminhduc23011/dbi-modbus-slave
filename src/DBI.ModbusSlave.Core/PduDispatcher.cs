@@ -30,7 +30,9 @@ public static class PduDispatcher
             int bytes = bits ? (count + 7) / 8 : count * 2;
             if (multi && (pdu[5] != bytes || pdu.Length != 6 + bytes)) return Error(function, 3);
             foreach (var rule in device.Faults)
-                if (rule.FunctionCode == function && start <= rule.AddressEnd && start + count > rule.AddressStart)
+                if (rule.FunctionCode == function &&
+                    string.Equals(rule.Action, "exception", StringComparison.OrdinalIgnoreCase) &&
+                    start <= rule.AddressEnd && start + count > rule.AddressStart)
                     return Error(function, rule.ExceptionCode);
             if (function <= 4)
             {

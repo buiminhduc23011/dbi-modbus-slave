@@ -15,7 +15,7 @@
 |---|---|
 | Phase 0 | DONE — solution, Core PDU, conformance tests, WinForms shell, CLI shell, installer script |
 | `dotnet build` | pass (0 warnings, 0 errors) |
-| `dotnet test` | 100 passed, 0 failed |
+| `dotnet test` | 104 passed, 0 failed |
 | Transport | TCP, UDP, RTU-over-TCP, RTU-over-UDP; max clients, idle timeout, port 0, partial read, per-connection ordering |
 | UI | device tree + 4 area grids + direct edit + Start/Stop + status bar + traffic (filter/pause/copy/CSV) + statistics + profile I/O + device manager + connection settings |
 | CLI | chỉ in version (chưa làm A6/B7) |
@@ -70,6 +70,16 @@
 - [ ] N6: soak 24h.
 - [ ] Cài installer trên VM sạch (admin, shortcut, uninstall).
 
+## Known issues (còn lại)
+
+- **A8**: serial RTU/ASCII chưa có (cần `System.IO.Ports`, t1.5/t3.5, RTS, echo removal). Profile serial hiện chỉ start-fail với thông báo rõ.
+- **B3**: simulation engine chưa chạy rule; giá trị chỉ đổi khi sửa tay hoặc qua Modbus.
+- **B4**: fault engine mới thực thi action `exception`; `delay`, `drop`, `corrupt`, `duplicate`, `silent`, `disconnect` và `probability` chưa chạy (rule `delay` trong demo hiện bị bỏ qua thay vì trả exception sai).
+- **Chưa hỏi lưu khi thoát/mở file mới**: New/Open/Demo/Exit có thể mất giá trị runtime chưa save workspace; auto-save/crash recovery thuộc B8.
+- **B1**: FC 08/11/17/22/23 chưa dispatch (chỉ hiển thị tên trong traffic).
+- **A9/B2**: interop pymodbus/mbpoll/Modbus Poll và IPv6 chưa test.
+- **Minor**: value float32/float64 initial cực lớn có thể encode thành Infinity mà validation chưa bắt; TCP unit 0 bị coi là unknown (im lặng); UI thread exception chỉ ghi log, không hiện dialog.
+
 ## Next
 
 - Bắt đầu **A8** (serial RTU/ASCII) hoặc **A9** (integration/interop) — thứ tự backlog.
@@ -88,6 +98,8 @@
 - 2026-12-12: `--smoke` trong App dựng MainForm, chạy message loop ngắn và ghi log để kiểm tra khởi động trên CI/desktop ẩn.\n- 2026-12-12: CSV import thay thế toàn bộ `values` của device đang chọn (có xác nhận); block/area giữ nguyên, ProfileJson.Validate chặn value nằm ngoài block hoặc overlap.
 - 2026-12-12: Workspace `.dbislave` chứa profile + snapshot giá trị theo block + selection; ghi temp → `File.Replace` và giữ `.bak`; load tự fallback `.bak`. Chưa auto-save/crash recovery (A2).
 - 2026-12-12: `Ctrl+S` lưu workspace; lưu profile JSON dùng `Ctrl+Alt+S`; recent profiles và recent workspaces lưu riêng (`recent.json`, `recent-workspaces.json`).
+- 2026-12-12: Value definitions trong profile không phụ thuộc thứ tự khai báo; validation kiểm tra overlap theo interval từng area thay vì "end" tuần tự.
+- 2026-12-12: Khi fault engine chưa hoàn thiện, chỉ fault rule có `action: exception` tác động lên PDU; các action khác được giữ trong profile nhưng chưa thực thi.
 
 ## Handoff log
 
@@ -118,3 +130,5 @@
 - 2026-12-12 A7: added `RegisterMapCsv` (RFC 4180 quoting, invariant numbers, line/column errors) and File menu import/export for the selected device. Import replaces the device value list on a cloned profile, revalidates blocks/overlap, then restarts the server if it was running. Verification: build 0/0; tests 95 passed, 0 failed; `--smoke` exit 0 with live TCP read. Next: A6 workspace or A8 serial.
 
 - 2026-12-12 A6: added `WorkspaceFile`/`WorkspaceDocument` (profile + block snapshots + selection), atomic temp→replace write with `.bak`, automatic backup fallback, scoped recent lists for profiles/workspaces, File menu workspace open/save (Ctrl+S / Ctrl+Shift+S) and restore of the selected device/area. Tests cover value round-trip, backup fallback, corrupt-without-backup, unknown unit/out-of-range block and unsupported schema. Verification: build 0/0; tests 100 passed, 0 failed; `--smoke` logs workspace save/load (`workspaceBytes=17152`, 2 devices) and a live TCP read. Next: A8 serial RTU/ASCII.
+
+- 2026-12-12 bugfix pass (found during MVP review): (1) profile validation no longer rejects non-overlapping value definitions declared out of address order (also fixes unsorted CSV imports); (2) RTU framer reads FC23 requests with the correct `13 + byteCount` length; (3) Start is rejected while the server is Stopping and a stale stop can no longer zero the new listener's port; (4) profile/workspace apply validates the replacement runtime image first, so a bad workspace no longer half-applies; (5) Device Manager preserves block initial value, fill pattern and extension data when editing; (6) only `exception` fault rules affect PDUs until B4; (7) StateChanged marshals safely and the grid no longer scans every value definition per row; (8) start/settings buttons and tree selection are now state/position aware. Verification: build Debug+Release 0/0; tests 104 passed; `--smoke` exit 0 (`workspaceBytes=17152`, TCP reply `00420000000701030443668000`). Next: A8 serial RTU/ASCII.

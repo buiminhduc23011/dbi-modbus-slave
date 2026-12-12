@@ -153,6 +153,7 @@ public sealed class ModbusServerHost : IAsyncDisposable
         lock (lifecycle)
         {
             if (state is ServerState.Running or ServerState.Starting) return StartResult.Ok;
+            if (state is ServerState.Stopping) return StartResult.Failed("The server is still stopping; try again.");
             state = ServerState.Starting;
             lastError = null;
             try
@@ -222,11 +223,16 @@ public sealed class ModbusServerHost : IAsyncDisposable
         Task[] running = [.. clientTasks.Values];
         if (running.Length > 0)
             try { await Task.WhenAll(running).WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false); } catch { /* timed out */ }
+        foreach (var entry in clientTasks)
+            if (entry.Value.IsCompleted) clientTasks.TryRemove(entry.Key, out _);
         source?.Dispose();
         lock (lifecycle)
         {
-            if (state == ServerState.Stopping) state = ServerState.Stopped;
-            Volatile.Write(ref listeningPort, 0);
+            if (state == ServerState.Stopping)
+            {
+                state = ServerState.Stopped;
+                Volatile.Write(ref listeningPort, 0);
+            }
         }
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -300,6 +306,8 @@ public sealed class ModbusServerHost : IAsyncDisposable
                 continue;
             }
             long id = Interlocked.Increment(ref nextClientId);
+            foreach (var entry in clientTasks)
+                if (entry.Value.IsCompleted) clientTasks.TryRemove(entry.Key, out _);
             lock (clientGate) clients.Add(client);
             Interlocked.Increment(ref connectedClients);
             var task = Task.Run(() => HandleTcpClientAsync(id, client, endpoint, ct), CancellationToken.None);

@@ -235,7 +235,22 @@ internal sealed partial class MainForm : Form
 
     private async Task<bool> ApplyProfileAsync(DeviceProfile next, string? path, bool restart)
     {
+        IReadOnlyList<SlaveDevice> created;
+        ServerOptions options;
+        try
+        {
+            // Validate and build the replacement before touching the running profile.
+            created = ProfileFactory.CreateDevices(next);
+            options = CreateOptions(next.Transport);
+        }
+        catch (Exception ex) when (ex is ProfileValidationException or ArgumentException or NotSupportedException or IOException)
+        {
+            MessageBox.Show(this, ex.Message, "DBI Modbus Slave", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return false;
+        }
+
         bool wasRunning = host?.State == ServerState.Running;
+        (int Unit, ModbusArea Area) previous = CaptureSelection();
         if (host is not null)
         {
             var old = host;
@@ -244,26 +259,17 @@ internal sealed partial class MainForm : Form
         }
         profile = next;
         profilePath = path;
-        bool applied = true;
-        try
-        {
-            devices = ProfileFactory.CreateDevices(profile).ToList();
-            host = new ModbusServerHost(devices, CreateOptions(profile.Transport));
-            host.Traffic += OnTraffic;
-            host.StateChanged += OnHostStateChanged;
-        }
-        catch (Exception ex) when (ex is ProfileValidationException or ArgumentException or NotSupportedException or IOException)
-        {
-            applied = false;
-            devices = [];
-            host = null;
-            MessageBox.Show(this, ex.Message, "DBI Modbus Slave", MessageBoxButtons.OK, MessageBoxIcon.Error);
-        }
+        devices = created.ToList();
+        host = new ModbusServerHost(devices, options);
+        host.Traffic += OnTraffic;
+        host.StateChanged += OnHostStateChanged;
         RebuildTree();
+        if (devices.Any(device => device.UnitId == previous.Unit))
+            RestoreSelection(new WorkspaceSelection { UnitId = previous.Unit, Area = previous.Area });
         UpdateTitle();
         UpdateServerUi();
-        if (applied && restart && wasRunning) StartServer();
-        return applied;
+        if (restart && wasRunning) StartServer();
+        return true;
     }
 
     private static ServerOptions CreateOptions(TransportProfile transport)
@@ -409,8 +415,8 @@ internal sealed partial class MainForm : Form
 
     private void OnHostStateChanged(object? sender, EventArgs e)
     {
-        if (IsDisposed) return;
-        if (IsHandleCreated && InvokeRequired) BeginInvoke(UpdateServerUi);
+        if (IsDisposed || !IsHandleCreated) return;
+        if (InvokeRequired) BeginInvoke(UpdateServerUi);
         else UpdateServerUi();
     }
 
@@ -462,10 +468,12 @@ internal sealed partial class MainForm : Form
             ? ""
             : $"{ServerOptions.DisplayName(host.Options.Transport)} {host.Options.BindAddress}:{(state == ServerState.Running ? host.ListeningPort : host.Options.Port)}";
         bool running = state == ServerState.Running;
-        btnStart.Enabled = host is not null && !running;
+        bool canStart = host is not null && (state is ServerState.Stopped or ServerState.Faulted);
+        bool canConfigure = host is not null && (state is ServerState.Stopped or ServerState.Faulted);
+        btnStart.Enabled = canStart;
         btnStop.Enabled = running;
-        btnSettings.Enabled = host is not null && !running;
-        menuStart.Enabled = host is not null && !running;
+        btnSettings.Enabled = canConfigure;
+        menuStart.Enabled = canStart;
         menuStop.Enabled = running;
     }
 
@@ -474,9 +482,8 @@ internal sealed partial class MainForm : Form
         try
         {
             DeviceProfile demo = Samples.LoadDemo();
+            if (!await ApplyProfileAsync(demo, null, restart: true)) return;
             workspacePath = null;
-            profilePath = null;
-            await ApplyProfileAsync(demo, null, restart: true);
             UpdateTitle();
             SetHint("Demo profile loaded.");
         }
@@ -489,9 +496,9 @@ internal sealed partial class MainForm : Form
 
     private async Task NewWorkspaceAsync()
     {
+        DeviceProfile blank = Samples.CreateBlank("Untitled " + DateTime.Now.ToString("HHmm"));
+        if (!await ApplyProfileAsync(blank, null, restart: true)) return;
         workspacePath = null;
-        profilePath = null;
-        await ApplyProfileAsync(Samples.CreateBlank("Untitled " + DateTime.Now.ToString("HHmm")), null, restart: true);
         UpdateTitle();
         SetHint("New blank workspace created.");
     }
@@ -512,6 +519,8 @@ internal sealed partial class MainForm : Form
         try
         {
             WorkspaceDocument document = WorkspaceFile.Load(path);
+            // Validate the runtime snapshot before replacing the live profile.
+            WorkspaceFile.ApplyData(document, ProfileFactory.CreateDevices(document.Profile));
             if (!await ApplyProfileAsync(document.Profile, null, restart: true)) return;
             WorkspaceFile.ApplyData(document, devices);
             workspacePath = path;
@@ -576,8 +585,8 @@ internal sealed partial class MainForm : Form
         try
         {
             DeviceProfile loaded = ProfileJson.Load(File.ReadAllText(path, Encoding.UTF8));
+            if (!await ApplyProfileAsync(loaded, path, restart: true)) return;
             workspacePath = null;
-            await ApplyProfileAsync(loaded, path, restart: true);
             RecentFiles.Add(path);
             RebuildRecentMenu();
             UpdateTitle();
@@ -663,7 +672,11 @@ internal sealed partial class MainForm : Form
             MessageBox.Show(this, ex.Message, "Connection Settings", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
-        await ApplyProfileAsync(profile, profilePath, restart: true);
+        if (!await ApplyProfileAsync(profile, profilePath, restart: true))
+        {
+            profile.Transport = backup;
+            return;
+        }
         SetHint("Connection settings applied.");
     }
 
