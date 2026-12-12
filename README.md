@@ -103,3 +103,5 @@ dbi-modbus-slave/
 - **Tiến độ:** xem [`docs/PROGRESS.md`](docs/PROGRESS.md); kiểm tra tự động bằng `powershell -ExecutionPolicy Bypass -File build/agent-check.ps1` (exit 1 = còn việc, exit 0 = DONE).
 
 > Tài liệu không sao chép mã nguồn hay tài sản của Witte Software; chỉ mô tả hành vi chức năng để triển khai sản phẩm độc lập của DBI.
+
+P1.1 — New/Open/Demo/Exit hỏi lưu workspace khi có thay đổi dữ liệu, thiết bị, CSV hoặc kết nối. Cancel giữ workspace hiện tại. Smoke bỏ qua hộp thoại.

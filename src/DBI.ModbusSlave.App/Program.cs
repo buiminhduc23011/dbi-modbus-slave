@@ -21,7 +21,7 @@ static class Program
         {
             try
             {
-                using var form = new MainForm();
+                using var form = new MainForm(smoke: true);
                 form.Show();
                 for (int i = 0; i < 40; i++)
                 {

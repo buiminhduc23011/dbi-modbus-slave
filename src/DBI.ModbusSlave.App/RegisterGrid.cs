@@ -24,6 +24,8 @@ internal sealed class RegisterGrid : UserControl
     private ModbusArea area;
     private bool refreshing;
 
+    internal void CommitEdit() => grid.EndEdit();
+
     public event Action<string>? Status;
 
     public RegisterGrid()

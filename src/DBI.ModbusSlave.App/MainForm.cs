@@ -57,9 +57,26 @@ internal sealed partial class MainForm : Form
     private sealed record DeviceSelection(SlaveDevice Device);
     private sealed record AreaSelection(SlaveDevice Device, ModbusArea Area);
 
-    internal MainForm()
+    private readonly bool smoke;
+    private long revision;
+    private long savedRevision;
+
+    private void OnDataChanged(DataChange change) => Interlocked.Increment(ref revision);
+
+    private bool ConfirmReplacement()
+    {
+        foreach (var grid in new[] { gridCoils, gridDiscrete, gridHolding, gridInput })
+            grid.CommitEdit();
+        if (smoke || savedRevision == Interlocked.Read(ref revision)) return true;
+        var choice = MessageBox.Show(this, "Save changes to the workspace before continuing?",
+            "Unsaved changes", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+        return choice == DialogResult.No || choice == DialogResult.Yes && SaveWorkspace(false);
+    }
+
+    internal MainForm(bool smoke = false)
     {
         Text = AppInfo.ProductName + " " + AppInfo.VersionLabel;
+        this.smoke = smoke;
         Icon = ProductIcon;
         ClientSize = new Size(1280, 800);
         MinimumSize = new Size(1024, 700);
@@ -233,7 +250,7 @@ internal sealed partial class MainForm : Form
         }
     }
 
-    private async Task<bool> ApplyProfileAsync(DeviceProfile next, string? path, bool restart)
+    private async Task<bool> ApplyProfileAsync(DeviceProfile next, string? path, bool restart, bool replace = false, WorkspaceDocument? workspace = null)
     {
         IReadOnlyList<SlaveDevice> created;
         ServerOptions options;
@@ -241,6 +258,7 @@ internal sealed partial class MainForm : Form
         {
             // Validate and build the replacement before touching the running profile.
             created = ProfileFactory.CreateDevices(next);
+            if (workspace is not null) WorkspaceFile.ApplyData(workspace, created);
             options = CreateOptions(next.Transport);
         }
         catch (Exception ex) when (ex is ProfileValidationException or ArgumentException or NotSupportedException or IOException)
@@ -249,6 +267,7 @@ internal sealed partial class MainForm : Form
             return false;
         }
 
+        if (replace && !ConfirmReplacement()) return false;
         bool wasRunning = host?.State == ServerState.Running;
         (int Unit, ModbusArea Area) previous = CaptureSelection();
         if (host is not null)
@@ -259,7 +278,11 @@ internal sealed partial class MainForm : Form
         }
         profile = next;
         profilePath = path;
+        foreach (var device in devices) device.Changed -= OnDataChanged;
         devices = created.ToList();
+        foreach (var device in devices) device.Changed += OnDataChanged;
+        if (replace) savedRevision = Interlocked.Read(ref revision);
+        else if (restart) Interlocked.Increment(ref revision);
         host = new ModbusServerHost(devices, options);
         host.Traffic += OnTraffic;
         host.StateChanged += OnHostStateChanged;
@@ -482,7 +505,7 @@ internal sealed partial class MainForm : Form
         try
         {
             DeviceProfile demo = Samples.LoadDemo();
-            if (!await ApplyProfileAsync(demo, null, restart: true)) return;
+            if (!await ApplyProfileAsync(demo, null, restart: true, replace: true)) return;
             workspacePath = null;
             UpdateTitle();
             SetHint("Demo profile loaded.");
@@ -497,7 +520,7 @@ internal sealed partial class MainForm : Form
     private async Task NewWorkspaceAsync()
     {
         DeviceProfile blank = Samples.CreateBlank("Untitled " + DateTime.Now.ToString("HHmm"));
-        if (!await ApplyProfileAsync(blank, null, restart: true)) return;
+        if (!await ApplyProfileAsync(blank, null, restart: true, replace: true)) return;
         workspacePath = null;
         UpdateTitle();
         SetHint("New blank workspace created.");
@@ -520,9 +543,7 @@ internal sealed partial class MainForm : Form
         {
             WorkspaceDocument document = WorkspaceFile.Load(path);
             // Validate the runtime snapshot before replacing the live profile.
-            WorkspaceFile.ApplyData(document, ProfileFactory.CreateDevices(document.Profile));
-            if (!await ApplyProfileAsync(document.Profile, null, restart: true)) return;
-            WorkspaceFile.ApplyData(document, devices);
+            if (!await ApplyProfileAsync(document.Profile, null, restart: true, replace: true, workspace: document)) return;
             workspacePath = path;
             RecentFiles.Add(path, "recent-workspaces");
             RebuildRecentMenu();
@@ -538,8 +559,9 @@ internal sealed partial class MainForm : Form
         }
     }
 
-    private void SaveWorkspace(bool saveAs)
+    private bool SaveWorkspace(bool saveAs)
     {
+        foreach (var grid in new[] { gridCoils, gridDiscrete, gridHolding, gridInput }) grid.CommitEdit();
         string? path = workspacePath;
         if (saveAs || string.IsNullOrEmpty(path))
         {
@@ -549,23 +571,27 @@ internal sealed partial class MainForm : Form
                 FileName = (string.IsNullOrWhiteSpace(profile.Name) ? "modbus-slave" : profile.Name) + ".dbislave",
                 Title = "Save DBI Modbus Slave workspace"
             };
-            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+            if (dialog.ShowDialog(this) != DialogResult.OK) return false;
             path = dialog.FileName;
         }
         try
         {
             var (unit, area) = CaptureSelection();
+            long capturedRevision = Interlocked.Read(ref revision);
             WorkspaceFile.Save(path, WorkspaceFile.Capture(profile, devices, unit, area));
+            savedRevision = capturedRevision;
             workspacePath = path;
             RecentFiles.Add(path, "recent-workspaces");
             RebuildRecentMenu();
             UpdateTitle();
             SetHint($"Workspace saved: {path} (atomic write with .bak backup).");
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             MessageBox.Show(this, "Cannot save workspace:\n" + ex.Message, "DBI Modbus Slave",
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return false;
         }
     }
 
@@ -585,7 +611,7 @@ internal sealed partial class MainForm : Form
         try
         {
             DeviceProfile loaded = ProfileJson.Load(File.ReadAllText(path, Encoding.UTF8));
-            if (!await ApplyProfileAsync(loaded, path, restart: true)) return;
+            if (!await ApplyProfileAsync(loaded, path, restart: true, replace: true)) return;
             workspacePath = null;
             RecentFiles.Add(path);
             RebuildRecentMenu();
@@ -808,6 +834,8 @@ internal sealed partial class MainForm : Form
 
     internal string SmokeWorkspace()
     {
+        Interlocked.Increment(ref revision);
+        if (!ConfirmReplacement()) throw new InvalidOperationException("Smoke workspace guard failed.");
         string path = Path.Combine(Path.GetTempPath(), "dbi-modbus-slave-smoke-" + Guid.NewGuid().ToString("N") + ".dbislave");
         try
         {
@@ -872,6 +900,7 @@ internal sealed partial class MainForm : Form
     {
         if (closing) return;
         e.Cancel = true;
+        if (!ConfirmReplacement()) return;
         closing = true;
         Enabled = false;
         refreshTimer.Stop();

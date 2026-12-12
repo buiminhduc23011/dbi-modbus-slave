@@ -237,3 +237,5 @@
 7. Soak 24h không leak, không unhandled exception.
 8. UI không block khi traffic cao; ring buffer hoạt động đúng.
 9. Không có tính năng nào gây ghi nhầm vào vùng read-only của master.
+
+P1.1 — New/Open/Demo/Exit hỏi lưu workspace khi có thay đổi dữ liệu, thiết bị, CSV hoặc kết nối. Cancel giữ workspace hiện tại. Smoke bỏ qua hộp thoại.
