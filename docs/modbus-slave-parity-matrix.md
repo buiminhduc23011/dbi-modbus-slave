@@ -92,22 +92,22 @@
 
 | ID | Tính năng | Hành vi yêu cầu | Ưu tiên | Trạng thái |
 |---|---|---|---|---|
-| U1 | MDI nhiều cửa sổ | Mỗi device/cửa sổ hiển thị một vùng dữ liệu; mở/đóng/sắp xếp | P1 | Chưa làm |
-| U2 | Grid dữ liệu | Address, name, value, signed, hex; sửa trực tiếp khi server chạy | P0 | Done |
+| U1 | MDI nhiều cửa sổ | Mỗi device/cửa sổ hiển thị một vùng dữ liệu; mở/đóng/sắp xếp | P1 | Done |
+| U2 | Grid dữ liệu | Address, alias/name, value, format; sửa trực tiếp khi server chạy | P0 | Done |
 | U3 | Tab theo vùng | Coils, discrete, holding, input cho device đang chọn | P0 | Done |
 | U4 | Start/Stop server | Chọn transport, port/COM, trạng thái listen, số client | P0 | Done |
 | U5 | Trạng thái trực quan | Đèn running, request rate, exception rate, last error | P0 | Done |
-| U6 | Tìm / goto address | Nhảy nhanh tới địa chỉ, lọc theo tên/giá trị | P1 | Chưa làm |
+| U6 | Tìm / goto address | Nhảy nhanh tới địa chỉ, lọc theo tên/giá trị | P1 | Done |
 | U7 | Copy/paste Excel | Dán nhiều ô, giữ format hiện tại | P1 | Một phần |
 | U8 | Format hiển thị | 28 format: signed/unsigned/hex/binary/ASCII, 32/64-bit, float/double, 4 word order | P1 | Một phần |
 | U9 | Scaling | Đường thẳng (X1,Y1)-(X2,Y2), precision; chỉ cho 16/32-bit integer | P1 | Chưa làm |
 | U10 | Conditional color | 2 rule + default, 7 toán tử như Witte | P1 | Chưa làm |
-| U11 | Font / address base / 5-6 digit | Tùy chỉnh font, hiển thị PLC base 1, địa chỉ 6 chữ số | P1 | Chưa làm |
+| U11 | Font / address base / 5-6 digit | Tùy chỉnh font, hiển thị PLC base 1, địa chỉ 6 chữ số | P1 | Done |
 | U12 | Chart realtime | 12 series, trục trái/phải, zoom/pan, export CSV | P1 | Chưa làm |
-| U13 | Print / print preview | In grid và cấu hình | P1 | Chưa làm |
-| U14 | Context help | F1, Shift+F1 | P1 | Chưa làm |
+| U13 | Print / print preview | In grid và cấu hình | P1 | Done |
+| U14 | Context help | F1, Shift+F1 | P1 | Một phần |
 | U15 | Pause refresh | Tạm dừng cập nhật grid để đọc/soi giá trị | P1 | Done |
-| U16 | Layout workspace | Lưu vị trí/kích thước cửa sổ, chart, connection | P1 | Chưa làm |
+| U16 | Layout workspace | Lưu vị trí/kích thước cửa sổ, chart, connection | P1 | Một phần |
 | U17 | Log viewer | Xem traffic/log trong app, filter, copy, lưu file | P0 | Done |
 
 ---

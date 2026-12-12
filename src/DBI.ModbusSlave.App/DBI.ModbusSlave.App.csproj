@@ -9,6 +9,8 @@
   <ItemGroup>
     <EmbeddedResource Include="..\..\samples\demo-energy-meter.json" LogicalName="DBI.ModbusSlave.App.demo-energy-meter.json" />
     <Content Include="..\..\samples\demo-energy-meter.json" Link="samples\demo-energy-meter.json" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="..\..\samples\clean-slave.json" LogicalName="DBI.ModbusSlave.App.clean-slave.json" />
+    <Content Include="..\..\samples\clean-slave.json" Link="samples\clean-slave.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <PropertyGroup>

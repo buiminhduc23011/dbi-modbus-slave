@@ -26,6 +26,7 @@ internal sealed class SerialPortLine : ISerialLine
             MaxClients = transport.MaxClients,
             IdleTimeoutMs = transport.IdleTimeoutMs,
             KeepAlive = transport.KeepAlive,
+            ListenOnly = transport.ListenOnly,
             UnitPolicy = policy switch
             {
                 "ignoreunitid" or "ignore" => UnitPolicy.IgnoreUnitId,

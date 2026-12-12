@@ -15,9 +15,9 @@
 |---|---|
 | Phase 0 | DONE — solution, Core PDU, conformance tests, WinForms shell, CLI shell, installer script |
 | `dotnet build` | pass (0 warnings, 0 errors) |
-| `dotnet test` | 163 passed, 0 failed |
+| `dotnet test` | 167 passed, 0 failed |
 | Transport | TCP, UDP, RTU-over-TCP, RTU-over-UDP; max clients, idle timeout, port 0, partial read, per-connection ordering |
-| UI | device tree + 4 area grids + direct edit + Start/Stop + status bar + traffic (filter/pause/copy/CSV) + statistics + profile I/O + device manager + connection settings |
+| UI | Modbus Slave-style MDI data windows (Tx/Err/ID/function status line, find/goto, alias column, format column), F8 slave definition dialog, Ctrl+E device definition, print/preview, font, PLC base 1, 6-digit addresses, address-in-cell, hide names, clean MDI workspace without docked tree/panels (device commands use the active window, picker when none), communication traffic/statistics/log in a separate MDI window, direct edit, Start/Stop, auto-start, status bar, copy/paste, listen-only, block editor, simulation/fault editors, profile/CSV/workspace I/O, connection settings with Test |
 | CLI | version + run profile.json (network and serial) |
 | JSON/CSV I/O | profile JSON import/export + validation đầy đủ; register map CSV import/export (UTF-8, RFC 4180, lỗi kèm dòng/cột); workspace `.dbislave` atomic + backup |
 | Simulation/fault | Simulation engine and transport fault actions implemented |

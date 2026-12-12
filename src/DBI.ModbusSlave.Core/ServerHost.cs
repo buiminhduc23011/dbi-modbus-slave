@@ -25,6 +25,7 @@ public sealed record ServerOptions
     public Func<TransportProfile, ISerialLine>? OpenSerial { get; init; }
     public int? FaultSeed { get; init; }
     public int ResponseDelayMs { get; init; }
+    public bool ListenOnly { get; init; }
     public IReadOnlyDictionary<byte, byte>? UnitMap { get; init; }
 
     public static TransportKind ParseTransport(string? value)
@@ -63,6 +64,9 @@ public sealed record ServerStatistics(long Requests, long Responses, long Except
     long BytesIn, long BytesOut, int Clients, double RequestsPerSecond, double AverageLatencyMs);
 
 public sealed record FunctionStatistic(byte Function, string Name, long Requests, long Exceptions);
+
+/// <summary>Per-unit counters shown in each slave data window.</summary>
+public sealed record UnitStatistics(long Requests, long Exceptions);
 
 public sealed record TrafficRecord(DateTimeOffset Timestamp, bool IsTransmit, string Endpoint, byte Unit,
     byte Function, int StartAddress, int Quantity, string Result, byte[] Frame, double LatencyMs)
@@ -108,6 +112,8 @@ public sealed class ModbusServerHost : IAsyncDisposable
     private readonly ConcurrentQueue<long> requestTicks = new();
     private readonly long[] functionRequests = new long[256];
     private readonly long[] functionExceptions = new long[256];
+    private readonly long[] unitRequests = new long[256];
+    private readonly long[] unitExceptions = new long[256];
 
     private DeviceRouter router;
     private ServerOptions options;
@@ -285,6 +291,10 @@ public sealed class ModbusServerHost : IAsyncDisposable
             ConnectedClients, requestTicks.Count, average);
     }
 
+    /// <summary>Requests and exception replies served for one unit (slave window counters).</summary>
+    public UnitStatistics GetUnitStatistics(byte unit) =>
+        new(Interlocked.Read(ref unitRequests[unit]), Interlocked.Read(ref unitExceptions[unit]));
+
     public IReadOnlyList<FunctionStatistic> GetFunctionStatistics()
     {
         var result = new List<FunctionStatistic>();
@@ -296,6 +306,26 @@ public sealed class ModbusServerHost : IAsyncDisposable
                 Interlocked.Read(ref functionExceptions[i])));
         }
         return result;
+    }
+
+    public void ResetStatistics()
+    {
+        Interlocked.Exchange(ref requests, 0);
+        Interlocked.Exchange(ref responses, 0);
+        Interlocked.Exchange(ref exceptions, 0);
+        Interlocked.Exchange(ref drops, 0);
+        Interlocked.Exchange(ref bytesIn, 0);
+        Interlocked.Exchange(ref bytesOut, 0);
+        Interlocked.Exchange(ref latencyMicros, 0);
+        for (int i = 0; i < functionRequests.Length; i++)
+        {
+            Interlocked.Exchange(ref functionRequests[i], 0);
+            Interlocked.Exchange(ref functionExceptions[i], 0);
+            Interlocked.Exchange(ref unitRequests[i], 0);
+            Interlocked.Exchange(ref unitExceptions[i], 0);
+        }
+        requestTicks.Clear();
+        Router.Counters.Reset();
     }
 
     private static void ValidateOptions(ServerOptions value)
@@ -446,7 +476,12 @@ public sealed class ModbusServerHost : IAsyncDisposable
     {
         long started = Stopwatch.GetTimestamp();
         var (function, start, quantity) = DescribeRequest(pdu);
-        RecordRequest(frame.Length, function, start, quantity, endpoint);
+        RecordRequest(frame.Length, unit, function, start, quantity, endpoint);
+        if (options.ListenOnly)
+        {
+            RecordTraffic(false, endpoint, unit, function, start, quantity, "Listen only", frame, ElapsedMs(started));
+            return false;
+        }
         byte[]? reply = Router.Route(unit, pdu, !transaction.HasValue, out var fault);
         string? action = fault?.Action.ToLowerInvariant();
         bool broadcast = !transaction.HasValue && unit == 0;
@@ -595,12 +630,13 @@ public sealed class ModbusServerHost : IAsyncDisposable
         return (function, start, quantity);
     }
 
-    private void RecordRequest(int length, byte function, int start, int quantity, string endpoint)
+    private void RecordRequest(int length, byte unit, byte function, int start, int quantity, string endpoint)
     {
         Interlocked.Increment(ref requests);
         Interlocked.Add(ref bytesIn, length);
         requestTicks.Enqueue(Environment.TickCount64);
         Interlocked.Increment(ref functionRequests[function]);
+        Interlocked.Increment(ref unitRequests[unit]);
     }
 
     private void RecordResponse(int length, byte[] pdu, byte unit, byte function, int start, int quantity,
@@ -615,6 +651,7 @@ public sealed class ModbusServerHost : IAsyncDisposable
         {
             Interlocked.Increment(ref exceptions);
             Interlocked.Increment(ref functionExceptions[function]);
+            Interlocked.Increment(ref unitExceptions[unit]);
             result = pdu.Length > 1 ? $"Exception 0x{pdu[1]:X2}" : "Exception";
         }
         RecordTraffic(true, endpoint, unit, function, start, quantity, result, frame, latency);

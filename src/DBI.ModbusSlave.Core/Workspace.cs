@@ -12,6 +12,17 @@ public sealed class WorkspaceDocument
     public DeviceProfile Profile { get; set; } = new();
     public List<WorkspaceDeviceData> Devices { get; set; } = [];
     public WorkspaceSelection? Selection { get; set; }
+    public List<WorkspaceWindow> Windows { get; set; } = [];
+}
+
+/// <summary>Persisted MDI data-window descriptor.</summary>
+public sealed class WorkspaceWindow
+{
+    public int UnitId { get; set; }
+    public ModbusArea Area { get; set; }
+    public int Start { get; set; }
+    public int Quantity { get; set; }
+    public string Format { get; set; } = "Auto";
 }
 
 public sealed class WorkspaceDeviceData
@@ -57,13 +68,14 @@ public static class WorkspaceFile
     }
 
     public static WorkspaceDocument Capture(DeviceProfile profile, IEnumerable<SlaveDevice> devices,
-        int activeUnit, ModbusArea activeArea)
+        int activeUnit, ModbusArea activeArea, IEnumerable<WorkspaceWindow>? windows = null)
     {
         ArgumentNullException.ThrowIfNull(profile);
         var document = new WorkspaceDocument
         {
             Profile = profile,
-            Selection = new WorkspaceSelection { UnitId = activeUnit, Area = activeArea }
+            Selection = new WorkspaceSelection { UnitId = activeUnit, Area = activeArea },
+            Windows = windows?.ToList() ?? []
         };
         foreach (var device in devices.OrderBy(item => item.UnitId))
         {
@@ -175,6 +187,12 @@ public static class WorkspaceFile
                 throw new WorkspaceFormatException("Workspace device data has an invalid unit ID.");
             if (data.Areas is null || data.Areas.Any(area => area is null || area.Blocks is null || area.Blocks.Any(block => block is null || block.Values is null)))
                 throw new WorkspaceFormatException($"Workspace unit {data.UnitId} has incomplete area data.");
+        }
+        foreach (var window in document.Windows ?? [])
+        {
+            if (window is null || window.UnitId is < 0 or > 255 || window.Start < 0 ||
+                window.Start > 65535 || window.Quantity < 1 || window.Quantity > 65536)
+                throw new WorkspaceFormatException("Workspace contains an invalid data window.");
         }
         return document;
     }

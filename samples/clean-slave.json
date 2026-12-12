@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "name": "Clean two-device slave",
+  "description": "Default DBI Modbus Slave profile: two units with stable values and no simulation or fault injection.",
+  "transport": {
+    "type": "tcp",
+    "bindAddress": "0.0.0.0",
+    "port": 502,
+    "maxClients": 32,
+    "unitIdPolicy": "strict",
+    "keepAlive": true,
+    "idleTimeoutMs": 0,
+    "autoStart": true
+  },
+  "devices": [
+    {
+      "unitId": 1,
+      "name": "Energy Meter 1",
+      "enabled": true,
+      "description": "Three-phase energy meter",
+      "areas": {
+        "coils": { "blocks": [ { "start": 0, "length": 16, "initial": false, "access": "readWrite" } ] },
+        "discreteInputs": { "blocks": [ { "start": 0, "length": 16, "initial": false, "access": "readOnly" } ] },
+        "holdingRegisters": { "blocks": [ { "start": 0, "length": 100, "initial": 0, "access": "readWrite" } ] },
+        "inputRegisters": { "blocks": [ { "start": 0, "length": 100, "initial": 0, "access": "readOnly" } ] }
+      },
+      "values": [
+        { "area": "holdingRegisters", "address": 0, "name": "Voltage L1", "type": "float32", "wordOrder": "ABCD", "access": "readWrite", "initial": 230.5, "scale": 1.0, "offset": 0.0, "unit": "V", "format": "0.0", "description": "Phase L1 voltage" },
+        { "area": "holdingRegisters", "address": 2, "name": "Current L1", "type": "float32", "wordOrder": "ABCD", "access": "readWrite", "initial": 12.3, "unit": "A", "format": "0.00" },
+        { "area": "holdingRegisters", "address": 4, "name": "Active Power", "type": "float32", "wordOrder": "ABCD", "access": "readWrite", "initial": 2850.0, "unit": "W", "format": "0" },
+        { "area": "holdingRegisters", "address": 10, "name": "Energy Total", "type": "uint32", "wordOrder": "ABCD", "access": "readWrite", "initial": 123456, "unit": "Wh", "format": "0" },
+        { "area": "coils", "address": 0, "name": "Relay Output", "type": "bool", "access": "readWrite", "initial": false }
+      ],
+      "simulation": [],
+      "faults": []
+    },
+    {
+      "unitId": 2,
+      "name": "PLC 1",
+      "enabled": true,
+      "description": "Small PLC with coils and holding registers",
+      "areas": {
+        "coils": { "blocks": [ { "start": 0, "length": 32, "initial": false, "access": "readWrite" } ] },
+        "discreteInputs": { "blocks": [ { "start": 0, "length": 32, "initial": false, "access": "readOnly" } ] },
+        "holdingRegisters": { "blocks": [ { "start": 0, "length": 50, "initial": 0, "access": "readWrite" } ] },
+        "inputRegisters": { "blocks": [ { "start": 0, "length": 50, "initial": 0, "access": "readOnly" } ] }
+      },
+      "values": [
+        { "area": "holdingRegisters", "address": 0, "name": "Setpoint", "type": "int16", "access": "readWrite", "initial": 100, "unit": "degC" },
+        { "area": "inputRegisters", "address": 0, "name": "Process Value", "type": "int16", "access": "readOnly", "initial": 98, "unit": "degC" }
+      ],
+      "simulation": [],
+      "faults": []
+    }
+  ]
+}

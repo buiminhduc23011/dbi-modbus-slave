@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Net.Sockets;
 using DBI.ModbusSlave.Core;
 
 namespace DBI.ModbusSlave.App;
@@ -29,6 +30,7 @@ internal static class ConnectionSettingsDialog
             _ => 0
         };
         var keepAlive = new CheckBox { Text = "Enable TCP keepalive", AutoSize = true, Checked = current.KeepAlive };
+        var autoStart = new CheckBox { Text = "Start server when this workspace opens", AutoSize = true, Checked = current.AutoStart };
         var idle = new NumericUpDown { Minimum = 0, Maximum = 86_400_000, Value = Math.Clamp(current.IdleTimeoutMs, 0, 86_400_000), Width = 130 };
         var unitMap = new TextBox
         {
@@ -48,6 +50,7 @@ internal static class ConnectionSettingsDialog
         dialog.Row("Unit ID policy", policy);
         dialog.Row("Unit map", unitMap);
         dialog.Row("", keepAlive);
+        dialog.Row("", autoStart);
         dialog.Row("Idle timeout (ms)", idle);
         var serialPort = new TextBox { Text = current.SerialPort, Width = 160 };
         var baud = new NumericUpDown { Minimum = 300, Maximum = 921600, Value = Math.Clamp(current.BaudRate, 300, 921600) };
@@ -75,8 +78,7 @@ internal static class ConnectionSettingsDialog
         UpdateFields();
         dialog.Row("", note);
 
-        TransportProfile? result = null;
-        dialog.AcceptButton = dialog.Button("OK", () =>
+        TransportProfile? Build()
         {
             var kind = ((KindItem)transport.SelectedItem!).Kind;
             string address = bind.Text.Trim();
@@ -85,7 +87,7 @@ internal static class ConnectionSettingsDialog
                 MessageBox.Show(dialog, $"'{address}' is not a valid IP address. Use 0.0.0.0, 127.0.0.1, * or localhost.",
                     "Connection Settings", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 bind.Focus();
-                return;
+                return null;
             }
             string policyValue = policy.SelectedIndex switch
             {
@@ -105,7 +107,7 @@ internal static class ConnectionSettingsDialog
                     MessageBox.Show(dialog, $"Unit map entry '{entry}' is invalid. Use request=served, for example 42=1.",
                         "Connection Settings", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     unitMap.Focus();
-                    return;
+                    return null;
                 }
                 parsedMap[key] = int.Parse(value, CultureInfo.InvariantCulture);
             }
@@ -114,9 +116,9 @@ internal static class ConnectionSettingsDialog
                 MessageBox.Show(dialog, "The map policy needs at least one unit map entry, for example 42=1.",
                     "Connection Settings", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 unitMap.Focus();
-                return;
+                return null;
             }
-            result = new TransportProfile
+            return new TransportProfile
             {
                 Type = kind switch
                 {
@@ -133,14 +135,28 @@ internal static class ConnectionSettingsDialog
                 UnitIdPolicy = policyValue,
                 KeepAlive = keepAlive.Checked,
                 IdleTimeoutMs = (int)idle.Value,
+                AutoStart = autoStart.Checked,
+                ListenOnly = current.ListenOnly,
                 UnitMap = parsedMap,
                 SerialPort = serialPort.Text.Trim(), BaudRate = (int)baud.Value, StopBits = (int)stopBits.Value,
                 DataBits = (int)dataBits.Value, Parity = parity.SelectedItem?.ToString() ?? "none",
                 RtsToggle = rts.Checked, RemoveEcho = echo.Checked, AsciiCharTimeoutMs = current.AsciiCharTimeoutMs,
                 Extra = current.Extra
             };
+        }
+
+        TransportProfile? result = null;
+        dialog.AcceptButton = dialog.Button("OK", () =>
+        {
+            result = Build();
+            if (result is null) return;
             dialog.DialogResult = DialogResult.OK;
             dialog.Close();
+        });
+        dialog.Button("Test", () =>
+        {
+            var candidate = Build();
+            if (candidate is not null) TestConnection(dialog, candidate);
         });
         dialog.Button("Cancel", () =>
         {
@@ -149,6 +165,44 @@ internal static class ConnectionSettingsDialog
         });
         dialog.ShowDialog(owner);
         return result;
+    }
+
+    private static void TestConnection(IWin32Window owner, TransportProfile candidate)
+    {
+        try
+        {
+            TransportKind kind = ServerOptions.ParseTransport(candidate.Type);
+            if (kind is TransportKind.Rtu or TransportKind.Ascii)
+            {
+                using var line = new DBI.ModbusSlave.Serial.SerialPortLine(candidate);
+            }
+            else if (kind is TransportKind.Udp or TransportKind.RtuOverUdp)
+            {
+                using var udp = new UdpClient(new IPEndPoint(Resolve(candidate.BindAddress), candidate.Port));
+            }
+            else
+            {
+                var listener = new TcpListener(Resolve(candidate.BindAddress), candidate.Port);
+                listener.Start();
+                listener.Stop();
+            }
+            MessageBox.Show(owner, "Connection test succeeded. The endpoint is available.",
+                "Connection Settings", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex) when (ex is IOException or SocketException or UnauthorizedAccessException
+                                       or InvalidOperationException or ArgumentException)
+        {
+            MessageBox.Show(owner, "Connection test failed:\n" + ex.Message,
+                "Connection Settings", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private static IPAddress Resolve(string? bindAddress)
+    {
+        string text = (bindAddress ?? "").Trim();
+        if (text is "" or "*" or "0.0.0.0") return IPAddress.Any;
+        if (text.Equals("localhost", StringComparison.OrdinalIgnoreCase)) return IPAddress.Loopback;
+        return IPAddress.Parse(text);
     }
 
     private sealed record KindItem(TransportKind Kind)

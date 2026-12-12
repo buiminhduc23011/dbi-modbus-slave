@@ -127,4 +127,31 @@ public class WorkspaceTests
             Cleanup(path);
         }
     }
+
+    [Fact]
+    public void WorkspacePersistsDataWindowDescriptors()
+    {
+        string path = TempPath();
+        try
+        {
+            var profile = ProfileJson.Load(Sample());
+            var devices = ProfileFactory.CreateDevices(profile).ToList();
+            WorkspaceFile.Save(path, WorkspaceFile.Capture(profile, devices, 1, HoldingRegisters,
+            [
+                new WorkspaceWindow { UnitId = 2, Area = InputRegisters, Start = 4, Quantity = 20, Format = "Float32" }
+            ]));
+
+            WorkspaceDocument loaded = WorkspaceFile.Load(path);
+            WorkspaceWindow window = Assert.Single(loaded.Windows);
+            Assert.Equal(2, window.UnitId);
+            Assert.Equal(InputRegisters, window.Area);
+            Assert.Equal(4, window.Start);
+            Assert.Equal(20, window.Quantity);
+            Assert.Equal("Float32", window.Format);
+        }
+        finally
+        {
+            Cleanup(path);
+        }
+    }
 }

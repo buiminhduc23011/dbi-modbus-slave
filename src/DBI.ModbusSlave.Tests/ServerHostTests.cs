@@ -145,6 +145,26 @@ public class ServerHostTests
     }
 
     [Fact]
+    public async Task PerUnitStatisticsTrackRequestsAndExceptions()
+    {
+        await using var host = new ModbusServerHost([Device(1), Device(2)], TcpOptions());
+        Assert.True(host.Start().Success);
+        using var client = await ConnectAsync(host);
+        var stream = client.GetStream();
+        await stream.WriteAsync(Mbap.Encode(1, 1, [3, 0, 0, 0, 1]));
+        await ReadExactAsync(stream, 11).WaitAsync(TimeSpan.FromSeconds(2));
+        await stream.WriteAsync(Mbap.Encode(2, 2, [3, 0, 200, 0, 1]));
+        await ReadExactAsync(stream, 9).WaitAsync(TimeSpan.FromSeconds(2));
+
+        Assert.Equal(new UnitStatistics(1, 0), host.GetUnitStatistics(1));
+        Assert.Equal(new UnitStatistics(1, 1), host.GetUnitStatistics(2));
+        Assert.Equal(new UnitStatistics(0, 0), host.GetUnitStatistics(9));
+
+        host.ResetStatistics();
+        Assert.Equal(new UnitStatistics(0, 0), host.GetUnitStatistics(2));
+    }
+
+    [Fact]
     public void SeedControlsProbabilityIncludingEndpoints()
     {
         static string Sequence(decimal probability)
@@ -482,5 +502,43 @@ public class ServerHostTests
         Assert.Equal(ServerState.Stopped, host.State);
         Assert.Equal(0, host.ConnectedClients);
         await host.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task ListenOnlyRecordsRequestsWithoutAnswering()
+    {
+        var traffic = new System.Collections.Concurrent.ConcurrentQueue<TrafficRecord>();
+        await using var host = new ModbusServerHost([Device()], new ServerOptions
+        {
+            BindAddress = "127.0.0.1", Port = 0, ListenOnly = true
+        });
+        host.Traffic += (_, record) => traffic.Enqueue(record);
+        Assert.True(host.Start().Success);
+        using var client = await ConnectAsync(host);
+        var stream = client.GetStream();
+        await stream.WriteAsync(Mbap.Encode(1, 1, [3, 0, 0, 0, 1]));
+        AssertNoData(stream);
+        await Task.Delay(100);
+        Assert.Contains(traffic, record => !record.IsTransmit && record.Result == "Listen only");
+        ServerStatistics stats = host.GetStatistics();
+        Assert.Equal(1, stats.Requests);
+        Assert.Equal(0, stats.Responses);
+    }
+
+    [Fact]
+    public async Task ResetStatisticsClearsHostAndRouterCounters()
+    {
+        await using var host = new ModbusServerHost([Device()], TcpOptions());
+        Assert.True(host.Start().Success);
+        using var client = await ConnectAsync(host);
+        var stream = client.GetStream();
+        await stream.WriteAsync(Mbap.Encode(1, 1, [3, 0, 0, 0, 1]));
+        _ = await ReadExactAsync(stream, 11);
+        Assert.True(host.GetStatistics().Requests > 0);
+        host.ResetStatistics();
+        ServerStatistics stats = host.GetStatistics();
+        Assert.Equal(0, stats.Requests);
+        Assert.Equal(0, stats.Responses);
+        Assert.Equal(0, host.Router.Counters[Counter.BusMessages]);
     }
 }

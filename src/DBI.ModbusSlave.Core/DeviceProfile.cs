@@ -24,6 +24,10 @@ public sealed class TransportProfile
     public string UnitIdPolicy { get; set; } = "strict";
     public bool KeepAlive { get; set; } = true;
     public int IdleTimeoutMs { get; set; }
+    /// <summary>Start the server when the profile or workspace is opened.</summary>
+    public bool AutoStart { get; set; } = true;
+    /// <summary>Record traffic but never answer a request (monitor mode).</summary>
+    public bool ListenOnly { get; set; }
     public string SerialPort { get; set; } = "COM1";
     public int BaudRate { get; set; } = 9600;
     public int DataBits { get; set; } = 8;

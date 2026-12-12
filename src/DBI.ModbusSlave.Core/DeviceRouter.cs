@@ -7,6 +7,10 @@ public sealed class Counters
     private readonly long[] counts = new long[Enum.GetValues<Counter>().Length];
     public long this[Counter counter] => Interlocked.Read(ref counts[(int)counter]);
     internal void Increment(Counter counter) => Interlocked.Increment(ref counts[(int)counter]);
+    public void Reset()
+    {
+        for (int i = 0; i < counts.Length; i++) Interlocked.Exchange(ref counts[i], 0);
+    }
 }
 
 public sealed class DeviceRouter

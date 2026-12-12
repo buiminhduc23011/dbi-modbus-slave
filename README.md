@@ -38,6 +38,8 @@ Repo này là **docs-first**: toàn bộ yêu cầu, ma trận parity, đặc t�
 | [`docs/IMPLEMENTATION-PROMPT.md`](docs/IMPLEMENTATION-PROMPT.md) | Brief giao việc ngắn: mục tiêu, quyết định, Phase 0, quy tắc code, DoD |
 | [`docs/IMPLEMENTATION-PROMPT-AUTONOMOUS.md`](docs/IMPLEMENTATION-PROMPT-AUTONOMOUS.md) | Prompt chạy dài: agent tự triển khai Phase A/B tới DONE, không dừng giữa đường, resume qua `PROGRESS.md` |
 | [`docs/PROGRESS.md`](docs/PROGRESS.md) | File trạng thái/backlog để agent resume sau mỗi session; cập nhật sau từng item |
+| [`samples/clean-slave.json`](samples/clean-slave.json) | Profile mặc định: 2 unit, dữ liệu ổn định, không simulation/fault, auto-start |
+| [`samples/demo-energy-meter.json`](samples/demo-energy-meter.json) | Profile demo showcase: simulation + fault injection |
 | [`docs/templates/device-profile.example.json`](docs/templates/device-profile.example.json) | Profile nhiều thiết bị mẫu: transport, data area, value, simulation, fault |
 | [`docs/templates/register-map.example.csv`](docs/templates/register-map.example.csv) | Register map CSV mẫu |
 
@@ -98,7 +100,7 @@ dbi-modbus-slave/
 - **Nền tảng:** Windows 10/11 x64 cho UI; Linux x64 cho Core/CLI
 - **Runtime:** .NET 8
 - **UI:** WinForms .NET 8
-- **Code:** Phase A đã có Core transport (TCP/UDP/RTU-over-TCP/RTU-over-UDP), protocol PDU, profile JSON + validation, register map CSV, workspace `.dbislave` (atomic + backup), ServerHost thống kê, và app WinForms MVP (device tree, 4 grid, sửa trực tiếp, traffic, statistics, profile/CSV/workspace I/O, device manager). Chạy `dotnet test` từ thư mục gốc.
+- **Code:** Phase A/B đã có Core transport (TCP/UDP/RTU-over-TCP/RTU-over-UDP/serial RTU/ASCII), protocol PDU, profile JSON + validation, register map CSV, workspace `.dbislave` (atomic + backup), ServerHost thống kê, và app WinForms theo mô hình **MDI data window** kiểu Modbus Slave: không còn cây Devices/panel dock dưới, lệnh device dùng cửa sổ đang active (mở picker khi chưa có cửa sổ), traffic/statistics/log nằm trong cửa sổ MDI riêng, nhiều cửa sổ dữ liệu độc lập với dòng trạng thái Tx/Err/ID/function, cột Address/Alias/Value/Format, tìm/goto, F8 slave definition, Ctrl+E device definition, print/print preview, font, PLC base 1, địa chỉ 6 chữ số, address-in-cell, ẩn cột alias, menu File/Edit/Connection/Setup/Display/Functions/Window/Help, toolbar, sửa trực tiếp, copy/paste TSV, listen-only, block editor nhiều block/area, simulation/fault rule editor, profile/CSV/workspace I/O và lưu/khôi phục danh sách cửa sổ trong workspace. Mặc định mở profile sạch `samples/clean-slave.json` và tự start server nếu `transport.autoStart` bật. Chạy `dotnet test` từ thư mục gốc.
 - **Smoke UI:** `src\DBI.ModbusSlave.App\bin\Debug\net8.0-windows\DBI.ModbusSlave.App.exe --smoke` → exit 0; log tại `%LOCALAPPDATA%\DBI\Modbus Slave\logs\startup.log`.
 - **Tiến độ:** xem [`docs/PROGRESS.md`](docs/PROGRESS.md); kiểm tra tự động bằng `powershell -ExecutionPolicy Bypass -File build/agent-check.ps1` (exit 1 = còn việc, exit 0 = DONE).
 
