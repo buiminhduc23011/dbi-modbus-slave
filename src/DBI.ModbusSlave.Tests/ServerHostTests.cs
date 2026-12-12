@@ -212,6 +212,51 @@ public class ServerHostTests
         Assert.Equal("0003000000050104025678", Convert.ToHexString(b));
     }
 
+    private sealed class IPv6TheoryAttribute : TheoryAttribute
+    {
+        public IPv6TheoryAttribute()
+        {
+            try
+            {
+                using var probe = new Socket(AddressFamily.InterNetworkV6, SocketType.Stream, ProtocolType.Tcp);
+                probe.Bind(new IPEndPoint(IPAddress.IPv6Loopback, 0));
+            }
+            catch (Exception ex) when (ex is SocketException or PlatformNotSupportedException)
+            {
+                Skip = "IPv6 loopback unavailable: " + ex.Message;
+            }
+        }
+    }
+
+    [IPv6Theory]
+    [InlineData(TransportKind.Tcp)]
+    [InlineData(TransportKind.Udp)]
+    public async Task IPv6LoopbackReturnsMbapReply(TransportKind kind)
+    {
+        await using var host = new ModbusServerHost([Device()], TcpOptions(kind) with { BindAddress = "::1" });
+        Assert.True(host.Start().Success);
+        var endpoint = new IPEndPoint(IPAddress.IPv6Loopback, host.ListeningPort);
+        byte[] request = Mbap.Encode(42, 1, [3, 0, 0, 0, 1]);
+        byte[] reply;
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        if (kind == TransportKind.Tcp)
+        {
+            using var client = new TcpClient(AddressFamily.InterNetworkV6);
+            await client.ConnectAsync(endpoint, timeout.Token);
+            var stream = client.GetStream();
+            await stream.WriteAsync(request, timeout.Token);
+            reply = new byte[11];
+            await stream.ReadExactlyAsync(reply, timeout.Token);
+        }
+        else
+        {
+            using var client = new UdpClient(AddressFamily.InterNetworkV6);
+            await client.SendAsync(request, endpoint, timeout.Token);
+            reply = (await client.ReceiveAsync(timeout.Token)).Buffer;
+        }
+        Assert.Equal(Mbap.Encode(42, 1, [3, 2, 0x12, 0x34]), reply);
+    }
+
     [Fact]
     public async Task UnknownUnitIsSilentAndConnectionStaysUsable()
     {

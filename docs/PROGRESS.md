@@ -15,12 +15,12 @@
 |---|---|
 | Phase 0 | DONE — solution, Core PDU, conformance tests, WinForms shell, CLI shell, installer script |
 | `dotnet build` | pass (0 warnings, 0 errors) |
-| `dotnet test` | 113 passed, 0 failed |
+| `dotnet test` | 158 passed, 0 failed |
 | Transport | TCP, UDP, RTU-over-TCP, RTU-over-UDP; max clients, idle timeout, port 0, partial read, per-connection ordering |
 | UI | device tree + 4 area grids + direct edit + Start/Stop + status bar + traffic (filter/pause/copy/CSV) + statistics + profile I/O + device manager + connection settings |
-| CLI | chỉ in version (chưa làm A6/B7) |
+| CLI | version + run profile.json (network and serial) |
 | JSON/CSV I/O | profile JSON import/export + validation đầy đủ; register map CSV import/export (UTF-8, RFC 4180, lỗi kèm dòng/cột); workspace `.dbislave` atomic + backup |
-| Simulation/fault | đọc và giữ rule trong profile; engine chạy simulation chưa có (Phase B) |
+| Simulation/fault | Simulation engine and transport fault actions implemented |
 
 ## Quy ước
 
@@ -43,12 +43,12 @@
 - [x] **A6 — Workspace + recent**: `.dbislave` lưu profile + giá trị runtime + selection, ghi atomic + backup `.bak`, recent.json max 10 dedupe cho cả profile và workspace, file hỏng tự thử backup.
 - [x] **A7 — CSV register map**: import/export UTF-8, invariant culture, lỗi kèm số dòng; thay thế value definitions của device đang chọn và validate lại theo block.
 - [x] **A8 — Serial RTU + ASCII**: unit filter, CRC/LRC, t1.5/t3.5, RTS, echo removal, broadcast unit 0; test bằng fake stream, không cần phần cứng.
-- [ ] **A9 — Integration + interop**: test TCP in-process; script pymodbus/mbpoll nếu có, nếu không ghi rõ "skipped + lệnh chạy".
+- [x] **A9 — Integration + interop**: test TCP in-process; script pymodbus/mbpoll nếu có, nếu không ghi rõ "skipped + lệnh chạy".
 
 ### Phase B — P1 parity (chỉ sau khi Phase A xong)
 
 - [x] **B1 — FC P1**: 08 diagnostics, 0B, 11, 16, 17, 2B/0E — golden vector + negative test cho từng cái.
-- [ ] **B2 — UDP / RTU-over-UDP / IPv6**: T5, T7, T8.
+- [x] **B2 — UDP / RTU-over-UDP / IPv6**: T5, T7, T8.
 - [x] **B3 — Simulation engine**: S1–S7 (increment, random có seed, ramp/sine/square, toggle, per-cell, write behavior).
 - [x] **B4 — Fault engine**: F1–F9 (delay async, drop, corrupt, duplicate, disconnect after N, silent, probability, rule engine).
 - [ ] **B5 — Observability**: O3–O6 (filter/pause, log file rotate, latency stats, decode chi tiết).
@@ -72,11 +72,12 @@
 
 ## Known issues (còn lại)
 
-- **A9/B2**: interop pymodbus/mbpoll/Modbus Poll và IPv6 chưa test.
+- Timing và RTS trên USB-RS485 thật chưa được xác nhận. PyModbus interop chỉ dùng TCP loopback.
+
 
 ## Next
 
-- Tiếp theo theo thứ tự của brief: P6/A9 interop.
+- Các kiểm tra thủ công còn lại nằm trong docs/HANDOFF.md (USB-RS485, Modbus Poll, soak, installer và DPI).
 - Lệnh kiểm tra: `dotnet build DBI.ModbusSlave.sln -c Debug`, `dotnet test DBI.ModbusSlave.sln -c Debug --no-build`, `build/agent-check.ps1`.
 - Smoke UI: `src\DBI.ModbusSlave.App\bin\Debug\net8.0-windows\DBI.ModbusSlave.App.exe --smoke` (exit 0, log tại `%LOCALAPPDATA%\DBI\Modbus Slave\logs\startup.log`).
 
@@ -163,3 +164,8 @@ P5 — Select RTU or ASCII in Connection Settings and set the serial port, baud,
 
 P4 commit 5f1dee8, 154 tests passed, smoke exit 0. USB-RS485 timing, physical echo and direction control remain hardware checks.
 P5 verification: 156 tests passed, Debug/Release 0 warnings/errors, smoke exit 0. Next P6.
+
+P6 — IPv6 loopback tests cover TCP and UDP. Run build/test-interop.py after a Debug build for the independent PyModbus check.
+
+P1.5 commit 735a373 passed 113 tests and smoke. P5 commit d5ff0bc passed 156 tests and smoke. PyModbus 3.11.4 independent master passed all requested checks.
+P6 verification: 158 tests passed, Debug/Release 0 warnings/errors, smoke exit 0. Next hardware/DPI checks (HANDOFF.md).

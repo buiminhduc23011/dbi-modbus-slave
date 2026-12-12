@@ -31,7 +31,7 @@
 | T5 | Modbus UDP | MBAP + PDU trên UDP; bind/port cấu hình | P1 | Done |
 | T6 | RTU over TCP | RTU ADU (unit + PDU + CRC) trong TCP | P0 | Done |
 | T7 | RTU over UDP | RTU ADU trong UDP | P1 | Done |
-| T8 | IPv6 | Listen và kết nối qua IPv6 | P1 | Chưa làm |
+| T8 | IPv6 | Listen và kết nối qua IPv6 | P1 | TCP + UDP loopback verified |
 | T9 | TCP keepalive / idle timeout | Phát hiện client chết, đóng connection | P1 | Done |
 | T10 | Giới hạn tài nguyên | Max clients, max frame size, backpressure; client chậm không block client khác | P1 | Done |
 | T11 | Modbus/TCP Security (TLS) | TLS 1.2/1.3, X.509, role-based access | P2 | Chưa làm |
@@ -255,3 +255,5 @@ P3 — Simulation runs while the host is Running, at each target’s intervalMs 
 P4 — FC07, FC08 Return Query Data, FC0B, FC11, FC16, FC17 and FC2B/0E are available on the host. FC17 validates both ranges and writes before reading under the device lock.
 
 P5 — Select RTU or ASCII in Connection Settings and set the serial port, baud, bits, parity, stop bits, RTS and local echo. CLI: dotnet run --project src/DBI.ModbusSlave.Cli -- run profile.json. Serial unit 0 broadcasts FC5/6/15/16 without a reply; other unmatched IDs are silent. Core uses ISerialLine. App and CLI open the hardware port using System.IO.Ports.
+
+P6 — IPv6 loopback tests cover TCP and UDP. Run build/test-interop.py after a Debug build for the independent PyModbus check.
