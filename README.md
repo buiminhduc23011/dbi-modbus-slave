@@ -107,3 +107,5 @@ dbi-modbus-slave/
 P1.1 — New/Open/Demo/Exit hỏi lưu workspace khi có thay đổi dữ liệu, thiết bị, CSV hoặc kết nối. Cancel giữ workspace hiện tại. Smoke bỏ qua hộp thoại.
 
 P1.2 — Profile validation reports the initial value path for non-finite float32/float64 conversions.
+
+P1.3 — MBAP TCP/UDP routes unit 0 through the configured unit policy. An unresolved unit 0 returns gateway exception 0x0B.

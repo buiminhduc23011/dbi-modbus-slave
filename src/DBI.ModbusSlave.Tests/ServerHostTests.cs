@@ -50,6 +50,20 @@ public class ServerHostTests
         catch (IOException) { /* ReceiveTimeout elapsed: no response was sent. */ }
     }
 
+    [Theory]
+    [InlineData(true, "1234000000050003021234")]
+    [InlineData(false, "12340000000300830B")]
+    public async Task TcpUnitZeroUsesUnicastRouting(bool configured, string expected)
+    {
+        await using var host = new ModbusServerHost([Device(configured ? (byte)0 : (byte)1)], TcpOptions());
+        Assert.True(host.Start().Success);
+        using var client = await ConnectAsync(host);
+        var stream = client.GetStream();
+        await stream.WriteAsync(Mbap.Encode(0x1234, 0, [3, 0, 0, 0, 1]));
+        var reply = await ReadExactAsync(stream, expected.Length / 2).WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.Equal(expected, Convert.ToHexString(reply));
+    }
+
     [Fact]
     public async Task TcpRoundTripPreservesTransactionAndCounts()
     {

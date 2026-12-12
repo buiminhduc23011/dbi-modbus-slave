@@ -77,7 +77,7 @@
 - **B4**: fault engine mới thực thi action `exception`; `delay`, `drop`, `corrupt`, `duplicate`, `silent`, `disconnect` và `probability` chưa chạy (rule `delay` trong demo hiện bị bỏ qua thay vì trả exception sai).
 - **B1**: FC 08/11/17/22/23 chưa dispatch (chỉ hiển thị tên trong traffic).
 - **A9/B2**: interop pymodbus/mbpoll/Modbus Poll và IPv6 chưa test.
-- **Minor**: TCP unit 0 bị coi là unknown (im lặng); UI thread exception chỉ ghi log, không hiện dialog.
+- **Minor**: UI thread exception chỉ ghi log, không hiện dialog.
 
 ## Next
 
@@ -86,6 +86,8 @@
 - Smoke UI: `src\DBI.ModbusSlave.App\bin\Debug\net8.0-windows\DBI.ModbusSlave.App.exe --smoke` (exit 0, log tại `%LOCALAPPDATA%\DBI\Modbus Slave\logs\startup.log`).
 
 ## Decisions
+
+- MBAP TCP/UDP routes unit 0 through the configured unit policy. An unresolved unit 0 returns gateway exception 0x0B.
 
 <!-- Agent ghi các quyết định phát sinh trong lúc làm, mỗi dòng 1 ý. -->
 
@@ -137,3 +139,6 @@ P1.1 verification: 104 tests passed, Debug/Release 0 warnings/errors, smoke exit
 
 P1.2 — Profile validation reports the initial value path for non-finite float32/float64 conversions.
 P1.2 verification: 105 tests passed, Debug/Release 0 warnings/errors, smoke exit 0. Next P1.3.
+
+P1.3 — MBAP TCP/UDP routes unit 0 through the configured unit policy. An unresolved unit 0 returns gateway exception 0x0B.
+P1.3 verification: 107 tests passed, Debug/Release 0 warnings/errors, smoke exit 0. Next P1.4.

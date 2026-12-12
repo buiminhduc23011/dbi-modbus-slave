@@ -57,7 +57,7 @@ public sealed class DeviceRouter
         {
             UnitPolicy.IgnoreUnitId => DefaultUnit,
             UnitPolicy.Map => map.TryGetValue(unit, out byte mapped) ? mapped : -1,
-            _ => unit == 0 ? -1 : unit
+            _ => unit
         };
         byte[] reply;
         if (targetId >= 0 && snapshot.TryGetValue((byte)targetId, out var device) && device.Enabled)
@@ -65,7 +65,7 @@ public sealed class DeviceRouter
             Counters.Increment(Counter.ServerMessages);
             reply = PduDispatcher.Dispatch(device, pdu);
         }
-        else if (!serial && ExceptionOnMiss)
+        else if (!serial && (unit == 0 || ExceptionOnMiss))
             reply = PduDispatcher.Error(pdu.IsEmpty ? (byte)0 : pdu[0], 0x0b);
         else
         {

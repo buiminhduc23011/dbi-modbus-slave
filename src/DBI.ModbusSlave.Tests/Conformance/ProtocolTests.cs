@@ -85,7 +85,7 @@ public class ProtocolTests
             Assert.Equal("03028000", Convert.ToHexString(router.Route(id,[3,0,0,0,1])!));
         Assert.Null(router.Route(0,[3,0,0,0,1],serial:true));
         Assert.Null(router.Route(3,pdu,serial:true));
-        Assert.Null(router.Route(0,pdu));
+        Assert.Equal("860B", Convert.ToHexString(router.Route(0,pdu)!));
     }
 
     [Fact]
