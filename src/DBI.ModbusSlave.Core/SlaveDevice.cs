@@ -21,7 +21,32 @@ public sealed record ValueDefinition(ModbusArea Area, int Address, DataType Type
 }
 
 public sealed record SimulationRule(ModbusArea Area, int Address, string Behavior, int IntervalMs);
-public sealed record FaultRule(byte FunctionCode, int AddressStart, int AddressEnd, byte ExceptionCode, string Action = "exception");
+public sealed record FaultRule(byte FunctionCode, int AddressStart, int AddressEnd, byte ExceptionCode, string Action = "exception",
+    decimal Probability = 1, int DelayMs = 0)
+{
+    internal static FaultRule? Select(SlaveDevice device, ReadOnlySpan<byte> pdu, Random random)
+    {
+        if (pdu.Length < 3) return null;
+        int address = PduDispatcher.Word(pdu[1..]);
+        int count = pdu[0] is 1 or 2 or 3 or 4 or 15 or 16 or 23 && pdu.Length >= 5
+            ? PduDispatcher.Word(pdu[3..]) : 1;
+        foreach (var rule in device.Faults)
+        {
+            if (rule.FunctionCode != pdu[0] || rule.Probability <= 0) continue;
+            bool overlaps = count > 0 && address <= rule.AddressEnd && address + count > rule.AddressStart;
+            if (pdu[0] == 23 && pdu.Length >= 9)
+            {
+                int write = PduDispatcher.Word(pdu[5..]), quantity = PduDispatcher.Word(pdu[7..]);
+                overlaps |= quantity > 0 && write <= rule.AddressEnd && write + quantity > rule.AddressStart;
+            }
+            if (!overlaps) continue;
+            if (rule.Probability >= 1) return rule;
+            lock (random)
+                if (random.NextDouble() < (double)rule.Probability) return rule;
+        }
+        return null;
+    }
+}
 public sealed record DataChange(ModbusArea Area, int Start, int Count);
 
 public sealed class SlaveDevice

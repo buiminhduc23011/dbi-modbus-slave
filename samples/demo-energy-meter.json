@@ -132,6 +132,14 @@
           "action": "delay",
           "delayMs": 3000,
           "description": "Thỉnh thoảng chậm 3 giây"
+        },
+        {
+          "functionCode": 3,
+          "addressStart": 80,
+          "addressEnd": 80,
+          "probability": 1,
+          "action": "duplicate",
+          "description": "Send two replies for reads overlapping holding register 80"
         }
       ]
     },

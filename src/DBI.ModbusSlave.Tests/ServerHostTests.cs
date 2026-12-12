@@ -74,6 +74,95 @@ public class ServerHostTests
     public void TrafficNamesUseWireFunctionCode(byte function, string name) =>
         Assert.Equal(name, ModbusFunctions.Name(function));
 
+    [Theory]
+    [InlineData("drop", 7)]
+    [InlineData("silent", 0)]
+    public async Task SuppressedWriteKeepsConnection(string action, ushort expectedValue)
+    {
+        var device = new SlaveDevice(1, "meter", [new(HoldingRegisters, 0, 8)],
+            faults: [new(6, 0, 0, 4, action)]);
+        await using var host = new ModbusServerHost([device], TcpOptions());
+        Assert.True(host.Start().Success);
+        using var client = await ConnectAsync(host);
+        var stream = client.GetStream();
+        await stream.WriteAsync(Mbap.Encode(1, 1, [6, 0, 0, 0, 7]));
+        await stream.WriteAsync(Mbap.Encode(2, 1, [3, 0, 0, 0, 1]));
+        byte[] reply = await ReadExactAsync(stream, 11).WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.Equal(Mbap.Encode(2, 1, [3, 2, 0, (byte)expectedValue]), reply);
+        Assert.Equal(1, host.GetStatistics().Drops);
+        Assert.Equal(1, host.Router.Counters[Counter.NoResponse]);
+    }
+
+    [Theory]
+    [InlineData("delay", 1)]
+    [InlineData("duplicate", 2)]
+    [InlineData("disconnect", 1)]
+    [InlineData("corrupt", 1)]
+    public async Task ResponseFaultsUseActualFrames(string action, int copies)
+    {
+        var device = new SlaveDevice(1, "meter", [new(HoldingRegisters, 0, 8)],
+            faults: [new(3, 1, 2, 4, action, DelayMs: 100)]);
+        await using var host = new ModbusServerHost([device], TcpOptions(TransportKind.RtuOverTcp));
+        var traffic = new System.Collections.Concurrent.ConcurrentQueue<TrafficRecord>();
+        host.Traffic += (_, record) => traffic.Enqueue(record);
+        Assert.True(host.Start().Success);
+        using var client = await ConnectAsync(host);
+        var stream = client.GetStream();
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        await stream.WriteAsync(SerialFrame.Encode(1, [3, 0, 0, 0, 2], false));
+        byte[] expected = SerialFrame.Encode(1, [3, 4, 0, 0, 0, 0], false);
+        for (int i = 0; i < copies; i++)
+        {
+            var frame = await ReadExactAsync(stream, expected.Length).WaitAsync(TimeSpan.FromSeconds(2));
+            if (action == "corrupt") Assert.NotEqual(0, SerialFrame.Crc16(frame));
+            else Assert.Equal(expected, frame);
+        }
+        if (action == "delay") Assert.True(timer.ElapsedMilliseconds >= 95);
+        if (action == "disconnect")
+            Assert.Equal(0, await stream.ReadAsync(new byte[1]).AsTask().WaitAsync(TimeSpan.FromSeconds(2)));
+        await host.StopAsync();
+        Assert.Single(traffic, t => !t.IsTransmit);
+        Assert.Equal(copies, traffic.Count(t => t.IsTransmit));
+        Assert.Equal(0, host.GetStatistics().Exceptions);
+    }
+
+    [Fact]
+    public async Task UdpDelayAllowsAnotherRequestAndCancelsOnStop()
+    {
+        var device = new SlaveDevice(1, "meter", [new(HoldingRegisters, 0, 8)],
+            faults: [new(3, 0, 0, 4, "delay", DelayMs: 10000)]);
+        await using var host = new ModbusServerHost([device], TcpOptions(TransportKind.Udp));
+        Assert.True(host.Start().Success);
+        using var client = new UdpClient();
+        client.Connect(IPAddress.Loopback, host.ListeningPort);
+        await client.SendAsync(Mbap.Encode(1, 1, [3, 0, 0, 0, 1]));
+        await client.SendAsync(Mbap.Encode(2, 1, [3, 0, 1, 0, 1]));
+        var response = await client.ReceiveAsync().WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.Equal(Mbap.Encode(2, 1, [3, 2, 0, 0]), response.Buffer);
+        await host.StopAsync().WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.Equal(2, host.GetStatistics().Requests);
+        Assert.Equal(1, host.GetStatistics().Responses);
+    }
+
+    [Fact]
+    public void SeedControlsProbabilityIncludingEndpoints()
+    {
+        static string Sequence(decimal probability)
+        {
+            var device = new SlaveDevice(1, "meter", [new(HoldingRegisters, 0, 1)],
+                faults: [new(3, 0, 0, 4, "exception", probability)]);
+            var router = new DeviceRouter([device], faultSeed: 42);
+            return string.Concat(Enumerable.Range(0, 32).Select(i =>
+                router.Route(1, [3, 0, 0, 0, 1])![0] == 3 ? "R" : "E"));
+        }
+        Assert.Equal(new string('R', 32), Sequence(0));
+        Assert.Equal(new string('E', 32), Sequence(1));
+        string first = Sequence(0.5m);
+        Assert.Contains("R", first);
+        Assert.Contains("E", first);
+        Assert.Equal(first, Sequence(0.5m));
+    }
+
     [Fact]
     public async Task TcpRoundTripPreservesTransactionAndCounts()
     {

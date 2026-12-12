@@ -21,6 +21,7 @@ public sealed record ServerOptions
     public UnitPolicy UnitPolicy { get; init; } = UnitPolicy.Strict;
     public byte DefaultUnit { get; init; } = 1;
     public bool ExceptionOnMiss { get; init; }
+    public int? FaultSeed { get; init; }
     public int ResponseDelayMs { get; init; }
     public IReadOnlyDictionary<byte, byte>? UnitMap { get; init; }
 
@@ -128,7 +129,7 @@ public sealed class ModbusServerHost : IAsyncDisposable
     {
         this.options = options ?? new ServerOptions();
         router = new DeviceRouter(devices, this.options.UnitPolicy, this.options.DefaultUnit,
-            map: this.options.UnitMap, exceptionOnMiss: this.options.ExceptionOnMiss);
+            map: this.options.UnitMap, exceptionOnMiss: this.options.ExceptionOnMiss, faultSeed: this.options.FaultSeed);
     }
 
     public ServerOptions Options => options;
@@ -144,7 +145,7 @@ public sealed class ModbusServerHost : IAsyncDisposable
     public void ReplaceDevices(IEnumerable<SlaveDevice> devices)
     {
         var replacement = new DeviceRouter(devices, options.UnitPolicy, options.DefaultUnit,
-            map: options.UnitMap, exceptionOnMiss: options.ExceptionOnMiss);
+            map: options.UnitMap, exceptionOnMiss: options.ExceptionOnMiss, faultSeed: options.FaultSeed);
         Interlocked.Exchange(ref router, replacement);
     }
 
@@ -360,24 +361,8 @@ public sealed class ModbusServerHost : IAsyncDisposable
             byte[] frame = new byte[7 + pdu.Length];
             header.CopyTo(frame, 0);
             pdu.CopyTo(frame, 7);
-            long started = Stopwatch.GetTimestamp();
-            (byte function, int start, int quantity) = DescribeRequest(pdu);
-            RecordRequest(frame.Length, function, start, quantity, endpoint);
-            if (options.ResponseDelayMs > 0) await Task.Delay(options.ResponseDelayMs, ct).ConfigureAwait(false);
-            byte[]? reply = Router.Route(mbap.Unit, pdu);
-            if (reply is null)
-            {
-                RecordTraffic(false, endpoint, mbap.Unit, function, start, quantity,
-                    "No response", frame, ElapsedMs(started));
-                Interlocked.Increment(ref drops);
-                continue;
-            }
-            RecordTraffic(false, endpoint, mbap.Unit, function, start, quantity,
-                "OK", frame, ElapsedMs(started));
-            byte[] response = Mbap.Encode(mbap.Transaction, mbap.Unit, reply);
-            RecordResponse(response.Length, reply, mbap.Unit, function, start, quantity, response, endpoint, started);
-            await stream.WriteAsync(response, ct).ConfigureAwait(false);
-            Interlocked.Add(ref bytesOut, response.Length);
+            if (await RespondAsync(frame, mbap.Unit, pdu, mbap.Transaction, endpoint,
+                    data => stream.WriteAsync(data.AsMemory(), ct), ct).ConfigureAwait(false)) break;
         }
     }
 
@@ -412,104 +397,91 @@ public sealed class ModbusServerHost : IAsyncDisposable
                 byte[] frame = buffer.AsSpan(0, frameLength).ToArray();
                 buffer.AsSpan(frameLength, length - frameLength).CopyTo(buffer);
                 length -= frameLength;
-                await ProcessRtuFrameAsync(stream, frame, endpoint, ct).ConfigureAwait(false);
+                if (await RespondAsync(frame, frame[0], frame[1..^2], null, endpoint,
+                        data => stream.WriteAsync(data.AsMemory(), ct), ct).ConfigureAwait(false)) return;
             }
         }
     }
 
-    private async Task ProcessRtuFrameAsync(NetworkStream stream, byte[] frame, string endpoint, CancellationToken ct)
+    private async Task<bool> RespondAsync(byte[] frame, byte unit, byte[] pdu, ushort? transaction,
+        string endpoint, Func<byte[], ValueTask> send, CancellationToken ct)
     {
         long started = Stopwatch.GetTimestamp();
-        byte unit = frame[0];
-        byte[] pdu = frame[1..^2];
-        (byte function, int start, int quantity) = DescribeRequest(pdu);
+        var (function, start, quantity) = DescribeRequest(pdu);
         RecordRequest(frame.Length, function, start, quantity, endpoint);
-        if (options.ResponseDelayMs > 0) await Task.Delay(options.ResponseDelayMs, ct).ConfigureAwait(false);
-        byte[]? reply = Router.Route(unit, pdu, serial: true);
+        byte[]? reply = Router.Route(unit, pdu, !transaction.HasValue, out var fault);
+        string? action = fault?.Action.ToLowerInvariant();
+        bool broadcast = !transaction.HasValue && unit == 0;
+        RecordTraffic(false, endpoint, unit, function, start, quantity,
+            broadcast ? "Broadcast" : action ?? (reply is null ? "No response" : "OK"), frame, ElapsedMs(started));
         if (reply is null)
         {
-            bool broadcast = unit == 0;
-            RecordTraffic(false, endpoint, unit, function, start, quantity,
-                broadcast ? "Broadcast" : "No response", frame, ElapsedMs(started));
             if (!broadcast) Interlocked.Increment(ref drops);
-            return;
+            return false;
         }
-        RecordTraffic(false, endpoint, unit, function, start, quantity, "OK", frame, ElapsedMs(started));
-        byte[] response = SerialFrame.Encode(unit, reply, ascii: false);
-        RecordResponse(response.Length, reply, unit, function, start, quantity, response, endpoint, started);
-        await stream.WriteAsync(response, ct).ConfigureAwait(false);
-        Interlocked.Add(ref bytesOut, response.Length);
+        if (options.ResponseDelayMs > 0) await Task.Delay(options.ResponseDelayMs, ct).ConfigureAwait(false);
+        if (action == "delay") await Task.Delay(fault!.DelayMs, ct).ConfigureAwait(false);
+        byte[] response = transaction.HasValue ? Mbap.Encode(transaction.Value, unit, reply)
+            : SerialFrame.Encode(unit, reply, ascii: false);
+        if (action == "corrupt") response[^1] ^= 1;
+        int copies = action == "duplicate" ? 2 : 1;
+        for (int i = 0; i < copies; i++)
+        {
+            await send(response).ConfigureAwait(false);
+            Interlocked.Add(ref bytesOut, response.Length);
+            RecordResponse(response.Length, reply, unit, function, start, quantity, response, endpoint, started);
+        }
+        return action == "disconnect";
     }
 
     private async Task RunUdpLoopAsync(UdpClient client, CancellationToken ct)
     {
-        while (!ct.IsCancellationRequested)
+        var pending = new List<Task>();
+        try
         {
-            UdpReceiveResult received;
-            try { received = await client.ReceiveAsync(ct).ConfigureAwait(false); }
-            catch (OperationCanceledException) { break; }
-            catch (ObjectDisposedException) { break; }
-            catch (SocketException) { break; }
-            byte[] datagram = received.Buffer;
-            string endpoint = received.RemoteEndPoint.ToString();
-            long started = Stopwatch.GetTimestamp();
-            byte[]? response = null;
-            byte unit;
-            (byte function, int start, int quantity) descriptor;
-            if (options.Transport is TransportKind.RtuOverUdp)
+            while (!ct.IsCancellationRequested)
             {
-                if (datagram.Length is < 4 or > RtuFramer.MaxFrameLength || SerialFrame.Crc16(datagram) != 0)
+                if (pending.Count >= options.MaxClients)
+                    await Task.WhenAny(pending).ConfigureAwait(false);
+                for (int i = pending.Count - 1; i >= 0; i--)
                 {
-                    RecordTraffic(false, endpoint, 0, 0, -1, -1, "Invalid frame", datagram, 0);
-                    Interlocked.Increment(ref drops);
-                    continue;
+                    if (!pending[i].IsCompleted) continue;
+                    await pending[i].ConfigureAwait(false);
+                    pending.RemoveAt(i);
                 }
-                unit = datagram[0];
-                descriptor = DescribeRequest(datagram.AsSpan(1, datagram.Length - 3));
-                RecordRequest(datagram.Length, descriptor.function, descriptor.start, descriptor.quantity, endpoint);
-                if (options.ResponseDelayMs > 0) await Task.Delay(options.ResponseDelayMs, ct).ConfigureAwait(false);
-                byte[]? reply = Router.Route(unit, datagram.AsSpan(1, datagram.Length - 3), serial: true);
-                if (reply is null)
-                {
-                    RecordTraffic(false, endpoint, unit, descriptor.function, descriptor.start, descriptor.quantity,
-                        unit == 0 ? "Broadcast" : "No response", datagram, ElapsedMs(started));
-                    if (unit != 0) Interlocked.Increment(ref drops);
-                    continue;
-                }
-                RecordTraffic(false, endpoint, unit, descriptor.function, descriptor.start, descriptor.quantity,
-                    "OK", datagram, ElapsedMs(started));
-                response = SerialFrame.Encode(unit, reply, ascii: false);
-                RecordResponse(response.Length, reply, unit, descriptor.function, descriptor.start, descriptor.quantity, response, endpoint, started);
+                var received = await client.ReceiveAsync(ct).ConfigureAwait(false);
+                pending.Add(RespondToDatagramAsync(client, received, ct));
             }
-            else
-            {
-                if (datagram.Length < 8 || !Mbap.TryParse(datagram.AsSpan(0, 7), out Mbap mbap)
-                    || datagram.Length != 7 + mbap.PduLength)
-                {
-                    RecordTraffic(false, endpoint, 0, 0, -1, -1, "Invalid frame", datagram, 0);
-                    Interlocked.Increment(ref drops);
-                    continue;
-                }
-                unit = mbap.Unit;
-                descriptor = DescribeRequest(datagram.AsSpan(7));
-                RecordRequest(datagram.Length, descriptor.function, descriptor.start, descriptor.quantity, endpoint);
-                if (options.ResponseDelayMs > 0) await Task.Delay(options.ResponseDelayMs, ct).ConfigureAwait(false);
-                byte[]? reply = Router.Route(unit, datagram.AsSpan(7));
-                if (reply is null)
-                {
-                    RecordTraffic(false, endpoint, unit, descriptor.function, descriptor.start, descriptor.quantity,
-                        "No response", datagram, ElapsedMs(started));
-                    Interlocked.Increment(ref drops);
-                    continue;
-                }
-                RecordTraffic(false, endpoint, unit, descriptor.function, descriptor.start, descriptor.quantity,
-                    "OK", datagram, ElapsedMs(started));
-                response = Mbap.Encode(mbap.Transaction, unit, reply);
-                RecordResponse(response.Length, reply, unit, descriptor.function, descriptor.start, descriptor.quantity, response, endpoint, started);
-            }
-            try { await client.SendAsync(response, received.RemoteEndPoint, ct).ConfigureAwait(false); }
-            catch (SocketException) { Interlocked.Increment(ref drops); }
         }
+        finally { await Task.WhenAll(pending).ConfigureAwait(false); }
+    }
+
+    private async Task RespondToDatagramAsync(UdpClient client, UdpReceiveResult received, CancellationToken ct)
+    {
+        byte[] frame = received.Buffer;
+        string endpoint = received.RemoteEndPoint.ToString();
+        async ValueTask Send(byte[] data) =>
+            _ = await client.SendAsync(data, received.RemoteEndPoint, ct).ConfigureAwait(false);
+        try
+        {
+            if (options.Transport == TransportKind.RtuOverUdp)
+            {
+                if (frame.Length is >= 4 and <= RtuFramer.MaxFrameLength && SerialFrame.Crc16(frame) == 0)
+                {
+                    await RespondAsync(frame, frame[0], frame[1..^2], null, endpoint, Send, ct).ConfigureAwait(false);
+                    return;
+                }
+            }
+            else if (frame.Length >= 8 && Mbap.TryParse(frame.AsSpan(0, 7), out var mbap)
+                && frame.Length == 7 + mbap.PduLength)
+            {
+                await RespondAsync(frame, mbap.Unit, frame[7..], mbap.Transaction, endpoint, Send, ct).ConfigureAwait(false);
+                return;
+            }
+            RecordTraffic(false, endpoint, 0, 0, -1, -1, "Invalid frame", frame, 0);
+            Interlocked.Increment(ref drops);
+        }
+        catch (SocketException) { Interlocked.Increment(ref drops); }
     }
 
     private static (byte Function, int Start, int Quantity) DescribeRequest(ReadOnlySpan<byte> pdu)

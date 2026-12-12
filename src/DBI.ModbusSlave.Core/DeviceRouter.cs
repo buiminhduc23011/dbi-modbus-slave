@@ -11,6 +11,7 @@ public sealed class Counters
 
 public sealed class DeviceRouter
 {
+    private readonly Random random;
     private Dictionary<byte, SlaveDevice> devices = [];
     private readonly Dictionary<byte, byte> map;
     public Counters Counters { get; } = new();
@@ -19,8 +20,9 @@ public sealed class DeviceRouter
     public bool ExceptionOnMiss { get; }
 
     public DeviceRouter(IEnumerable<SlaveDevice> devices, UnitPolicy policy = UnitPolicy.Strict,
-        byte defaultUnit = 1, IReadOnlyDictionary<byte, byte>? map = null, bool exceptionOnMiss = false)
+        byte defaultUnit = 1, IReadOnlyDictionary<byte, byte>? map = null, bool exceptionOnMiss = false, int? faultSeed = null)
     {
+        random = faultSeed.HasValue ? new Random(faultSeed.Value) : Random.Shared;
         ReplaceDevices(devices);
         Policy = policy;
         DefaultUnit = defaultUnit;
@@ -38,8 +40,12 @@ public sealed class DeviceRouter
         Counters.Increment(Counter.NoResponse);
     }
 
-    public byte[]? Route(byte unit, ReadOnlySpan<byte> pdu, bool serial = false)
+    public byte[]? Route(byte unit, ReadOnlySpan<byte> pdu, bool serial = false) =>
+        Route(unit, pdu, serial, out _);
+
+    internal byte[]? Route(byte unit, ReadOnlySpan<byte> pdu, bool serial, out FaultRule? fault)
     {
+        fault = null;
         var snapshot = Volatile.Read(ref devices);
         Counters.Increment(Counter.BusMessages);
         if (serial && unit == 0)
@@ -63,7 +69,18 @@ public sealed class DeviceRouter
         if (targetId >= 0 && snapshot.TryGetValue((byte)targetId, out var device) && device.Enabled)
         {
             Counters.Increment(Counter.ServerMessages);
-            reply = PduDispatcher.Dispatch(device, pdu);
+            fault = FaultRule.Select(device, pdu, random);
+            if (fault?.Action.Equals("silent", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                Counters.Increment(Counter.NoResponse);
+                return null;
+            }
+            reply = PduDispatcher.Dispatch(device, pdu, fault);
+            if (fault?.Action.Equals("drop", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                Counters.Increment(Counter.NoResponse);
+                return null;
+            }
         }
         else if (!serial && (unit == 0 || ExceptionOnMiss))
             reply = PduDispatcher.Error(pdu.IsEmpty ? (byte)0 : pdu[0], 0x0b);

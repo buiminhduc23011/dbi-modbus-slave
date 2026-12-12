@@ -4,7 +4,10 @@ namespace DBI.ModbusSlave.Core;
 
 public static class PduDispatcher
 {
-    public static byte[] Dispatch(SlaveDevice device, ReadOnlySpan<byte> pdu)
+    public static byte[] Dispatch(SlaveDevice device, ReadOnlySpan<byte> pdu) =>
+        Dispatch(device, pdu, FaultRule.Select(device, pdu, Random.Shared));
+
+    internal static byte[] Dispatch(SlaveDevice device, ReadOnlySpan<byte> pdu, FaultRule? fault)
     {
         if (pdu.IsEmpty) return [0x80, 1];
         byte function = pdu[0];
@@ -29,11 +32,8 @@ public static class PduDispatcher
             bool bits = SlaveDevice.IsBit(area);
             int bytes = bits ? (count + 7) / 8 : count * 2;
             if (multi && (pdu[5] != bytes || pdu.Length != 6 + bytes)) return Error(function, 3);
-            foreach (var rule in device.Faults)
-                if (rule.FunctionCode == function &&
-                    string.Equals(rule.Action, "exception", StringComparison.OrdinalIgnoreCase) &&
-                    start <= rule.AddressEnd && start + count > rule.AddressStart)
-                    return Error(function, rule.ExceptionCode);
+            if (fault is not null && string.Equals(fault.Action, "exception", StringComparison.OrdinalIgnoreCase))
+                return Error(function, fault.ExceptionCode);
             if (function <= 4)
             {
                 if (!device.TryRead(area, start, count, out var values)) return Error(function, 2);

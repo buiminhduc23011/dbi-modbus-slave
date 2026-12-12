@@ -133,15 +133,15 @@
 
 | ID | Tính năng | Hành vi yêu cầu | Ưu tiên | Trạng thái |
 |---|---|---|---|---|
-| F1 | Forced exception | Trả exception 01–0B theo device/FC/address | P0 | Một phần |
-| F2 | Response delay | Delay cố định hoặc ngẫu nhiên trong khoảng | P0 | Một phần |
-| F3 | Drop request | Không trả lời (timeout phía master) | P1 | Chưa làm |
-| F4 | Corrupt response | Sai CRC/LRC, sai byte count, cắt frame | P1 | Chưa làm |
-| F5 | Duplicate response | Gửi response 2 lần | P1 | Chưa làm |
-| F6 | Disconnect after N | Đóng TCP connection sau N request | P1 | Chưa làm |
-| F7 | Silent device | Device không bao giờ trả lời | P0 | Một phần |
+| F1 | Forced exception | Trả exception 01–0B theo device/FC/address | P0 | Verified |
+| F2 | Response delay | Delay cố định hoặc ngẫu nhiên trong khoảng | P0 | DelayMs verified |
+| F3 | Drop request | Không trả lời (timeout phía master) | P1 | Verified |
+| F4 | Corrupt response | Sai CRC/LRC, sai byte count, cắt frame | P1 | CRC / byte corruption verified |
+| F5 | Duplicate response | Gửi response 2 lần | P1 | Verified |
+| F6 | Disconnect after N | Đóng TCP connection sau N request | P1 | After response verified |
+| F7 | Silent device | Device không bao giờ trả lời | P0 | Per-rule silent verified |
 | F8 | Listen only | FC08 subfunction 04: nhận nhưng không trả lời | P1 | Chưa làm |
-| F9 | Rule engine | Kết hợp device + FC + address range + xác suất | P1 | Chưa làm |
+| F9 | Rule engine | Kết hợp device + FC + address range + xác suất | P1 | Verified |
 | F10 | Fuzz / mutation | Tự sinh response lỗi để test độ bền master | P2 | Chưa làm |
 
 ---
@@ -247,3 +247,5 @@ P1.3 — MBAP TCP/UDP routes unit 0 through the configured unit policy. An unres
 P1.4 — Traffic displays Get Comm Event Counter for 0x0B and Report Server ID for 0x11.
 
 P1.5 — The first unexpected UI exception shows the startup log location. Later exceptions are logged. Smoke mode suppresses the dialog.
+
+P2 — Fault rules run in profile order. The first matching FC/address overlap that passes probability wins. Drop executes the request and loses its reply. Silent ignores the request, including writes. Delay uses delayMs. Corrupt flips the last response byte (CRC for RTU). Duplicate emits two replies. Disconnect sends one reply and closes TCP; UDP sends one datagram. ServerOptions.FaultSeed selects a reproducible random sequence.

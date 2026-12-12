@@ -32,7 +32,7 @@ public static class ProfileFactory
         var simulation = profile.Simulation.Select(rule => new SimulationRule(rule.Target.Area,
             rule.Target.Address, rule.Behavior, rule.IntervalMs));
         var faults = profile.Faults.Select(fault => new FaultRule(fault.FunctionCode, fault.AddressStart,
-            fault.AddressEnd, (byte)(fault.ExceptionCode ?? 4), fault.Action ?? "exception"));
+            fault.AddressEnd, (byte)(fault.ExceptionCode ?? 4), fault.Action.ToLowerInvariant(), fault.Probability, fault.DelayMs ?? 0));
         return new SlaveDevice(profile.UnitId, profile.Name, areas, profile.Enabled, profile.Description,
             values, simulation, faults);
     }

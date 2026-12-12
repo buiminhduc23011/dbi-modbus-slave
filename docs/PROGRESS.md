@@ -50,7 +50,7 @@
 - [ ] **B1 — FC P1**: 08 diagnostics, 0B, 11, 16, 17, 2B/0E — golden vector + negative test cho từng cái.
 - [ ] **B2 — UDP / RTU-over-UDP / IPv6**: T5, T7, T8.
 - [ ] **B3 — Simulation engine**: S1–S7 (increment, random có seed, ramp/sine/square, toggle, per-cell, write behavior).
-- [ ] **B4 — Fault engine**: F1–F9 (delay async, drop, corrupt, duplicate, disconnect after N, silent, probability, rule engine).
+- [x] **B4 — Fault engine**: F1–F9 (delay async, drop, corrupt, duplicate, disconnect after N, silent, probability, rule engine).
 - [ ] **B5 — Observability**: O3–O6 (filter/pause, log file rotate, latency stats, decode chi tiết).
 - [ ] **B6a — UI format/scale/address base**: U8/U9/U11 (đủ 28 format, scaling, base 1, 6 digit).
 - [ ] **B6b — UI tìm/copy/paste/pause/layout**: U6, U7, U15, U16.
@@ -74,13 +74,12 @@
 
 - **A8**: serial RTU/ASCII chưa có (cần `System.IO.Ports`, t1.5/t3.5, RTS, echo removal). Profile serial hiện chỉ start-fail với thông báo rõ.
 - **B3**: simulation engine chưa chạy rule; giá trị chỉ đổi khi sửa tay hoặc qua Modbus.
-- **B4**: fault engine mới thực thi action `exception`; `delay`, `drop`, `corrupt`, `duplicate`, `silent`, `disconnect` và `probability` chưa chạy (rule `delay` trong demo hiện bị bỏ qua thay vì trả exception sai).
 - **B1**: FC 08/11/17/22/23 chưa dispatch (chỉ hiển thị tên trong traffic).
 - **A9/B2**: interop pymodbus/mbpoll/Modbus Poll và IPv6 chưa test.
 
 ## Next
 
-- Tiếp theo theo thứ tự của brief: P2/B4 fault engine, P3/B3 simulation, P4/B1 function codes, P5/A8 serial, P6/A9 interop.
+- Tiếp theo theo thứ tự của brief: P3/B3 simulation, P4/B1 function codes, P5/A8 serial, P6/A9 interop.
 - Lệnh kiểm tra: `dotnet build DBI.ModbusSlave.sln -c Debug`, `dotnet test DBI.ModbusSlave.sln -c Debug --no-build`, `build/agent-check.ps1`.
 - Smoke UI: `src\DBI.ModbusSlave.App\bin\Debug\net8.0-windows\DBI.ModbusSlave.App.exe --smoke` (exit 0, log tại `%LOCALAPPDATA%\DBI\Modbus Slave\logs\startup.log`).
 
@@ -149,3 +148,6 @@ P1.5 — The first unexpected UI exception shows the startup log location. Later
 
 P1 commits: P1.1 3a42a97 (104 tests), P1.2 fd09248 (105), P1.3 683ca2 (107), P1.4 65626c3 (113).
 P1.5 verification: 113 tests passed, Debug/Release 0 warnings/errors, smoke exit 0. Next P2/B4.
+
+P2 — Fault rules run in profile order. The first matching FC/address overlap that passes probability wins. Drop executes the request and loses its reply. Silent ignores the request, including writes. Delay uses delayMs. Corrupt flips the last response byte (CRC for RTU). Duplicate emits two replies. Disconnect sends one reply and closes TCP; UDP sends one datagram. ServerOptions.FaultSeed selects a reproducible random sequence.
+P2 verification: 121 tests passed, Debug/Release 0 warnings/errors, smoke exit 0. Next P3.

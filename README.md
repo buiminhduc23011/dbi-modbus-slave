@@ -113,3 +113,5 @@ P1.3 — MBAP TCP/UDP routes unit 0 through the configured unit policy. An unres
 P1.4 — Traffic displays Get Comm Event Counter for 0x0B and Report Server ID for 0x11.
 
 P1.5 — The first unexpected UI exception shows the startup log location. Later exceptions are logged. Smoke mode suppresses the dialog.
+
+P2 — Fault rules run in profile order. The first matching FC/address overlap that passes probability wins. Drop executes the request and loses its reply. Silent ignores the request, including writes. Delay uses delayMs. Corrupt flips the last response byte (CRC for RTU). Duplicate emits two replies. Disconnect sends one reply and closes TCP; UDP sends one datagram. ServerOptions.FaultSeed selects a reproducible random sequence.
