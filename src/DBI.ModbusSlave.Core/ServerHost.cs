@@ -80,6 +80,7 @@ public static class ModbusFunctions
         4 => "Read Input Registers",
         5 => "Write Single Coil",
         6 => "Write Single Register",
+        7 => "Read Exception Status",
         8 => "Diagnostics",
         11 => "Get Comm Event Counter",
         15 => "Write Multiple Coils",

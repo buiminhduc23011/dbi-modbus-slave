@@ -54,12 +54,12 @@
 | P10 | Exception 02 Illegal Data Address | Địa chỉ ngoài vùng cấu hình hoặc vượt biên | P0 | Done |
 | P11 | Exception 03 Illegal Data Value | Quantity/byte count/value không hợp lệ | P0 | Done |
 | P12 | Exception 04 Server Device Failure | Lỗi nội bộ khi xử lý | P0 | Done |
-| P13 | FC08 Diagnostics | Các subfunction chính: return query, counters, listen-only, clear counters | P1 | Chưa làm |
-| P14 | FC0B Get Comm Event Counter | Trả status word + event count | P1 | Chưa làm |
-| P15 | FC11 Report Server ID | Server ID, run indicator, additional data | P1 | Chưa làm |
-| P16 | FC16 Mask Write Register | `(current AND andMask) OR (orMask AND NOT andMask)` | P1 | Chưa làm |
-| P17 | FC17 Read/Write Multiple Registers | Read 1–125, write 1–121; write trước, đọc sau; transaction nhất quán | P1 | Chưa làm |
-| P18 | FC2B/0E Read Device Identification | Conformity 01/02/03; more follows; next object ID; vendor/product/revision | P1 | Chưa làm |
+| P13 | FC08 Diagnostics | Các subfunction chính: return query, counters, listen-only, clear counters | P1 | Return Query Data verified |
+| P14 | FC0B Get Comm Event Counter | Trả status word + event count | P1 | Verified |
+| P15 | FC11 Report Server ID | Server ID, run indicator, additional data | P1 | Verified |
+| P16 | FC16 Mask Write Register | `(current AND andMask) OR (orMask AND NOT andMask)` | P1 | Verified |
+| P17 | FC17 Read/Write Multiple Registers | Read 1–125, write 1–121; write trước, đọc sau; transaction nhất quán | P1 | Verified |
+| P18 | FC2B/0E Read Device Identification | Conformity 01/02/03; more follows; next object ID; vendor/product/revision | P1 | Verified |
 | P19 | Exception 05/06/0A/0B | Acknowledge, server busy, gateway path/target | P1 | Chưa làm |
 | P20 | Broadcast | Serial unit 0: thực thi write, không response; TCP: cấu hình ignore/pass | P0 | Một phần |
 | P21 | Lọc unit ID | Mỗi device một unit ID; unit không khớp thì im lặng (serial) hoặc theo policy (TCP) | P0 | Done |
@@ -251,3 +251,5 @@ P1.5 — The first unexpected UI exception shows the startup log location. Later
 P2 — Fault rules run in profile order. The first matching FC/address overlap that passes probability wins. Drop executes the request and loses its reply. Silent ignores the request, including writes. Delay uses delayMs. Corrupt flips the last response byte (CRC for RTU). Duplicate emits two replies. Disconnect sends one reply and closes TCP; UDP sends one datagram. ServerOptions.FaultSeed selects a reproducible random sequence.
 
 P3 — Simulation runs while the host is Running, at each target’s intervalMs (minimum 50). The grid highlights simulated values and shows their interval in the tooltip. A master write remains visible until the next sample. It does not reset oscillator phase, ramp or RNG. Manual targets retain writes. Restart captures current values and resets phase and seeds.
+
+P4 — FC07, FC08 Return Query Data, FC0B, FC11, FC16, FC17 and FC2B/0E are available on the host. FC17 validates both ranges and writes before reading under the device lock.

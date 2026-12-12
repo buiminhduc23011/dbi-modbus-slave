@@ -348,7 +348,7 @@ Không kèm dữ liệu. Ví dụ FC03 lỗi địa chỉ: `83 02`.
 | 5 | FC10 byte count lẻ | `90 03` |
 | 6 | FC05 value `0x1234` | `85 03` |
 | 7 | FC03 address `0xFFFF`, qty 2 | `83 02` |
-| 8 | FC07 không hỗ trợ | `87 01` |
+| 8 | FC55 không hỗ trợ | `D5 01` |
 | 9 | PDU rỗng | `80 01` |
 | 10 | PDU quá ngắn cho FC | Exception 03/01 theo policy |
 | 11 | TCP protocol ID khác 0 | Discard/close |
@@ -378,3 +378,5 @@ Không kèm dữ liệu. Ví dụ FC03 lỗi địa chỉ: `83 02`.
 - [ ] Có negative test cho các trường hợp trên.
 - [ ] Counter được cập nhật đúng.
 - [ ] Traffic record được phát đúng hướng.
+
+FC07 returns zero status. FC08 supports 0000 and returns exception 01 for other subfunctions. FC0B reports status zero and a wrapping per-device count of completed successful functions except diagnostics/counter queries. FC11 uses the unit ID and run indicator FF. Device identification supports basic, regular, extended and individual access (83), continuation by object ID, and vendor-specific object 80 for the configured description. Text uses ASCII and at most 244 bytes per object.

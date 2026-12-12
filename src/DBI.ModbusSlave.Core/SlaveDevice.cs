@@ -55,6 +55,9 @@ public sealed record DataChange(ModbusArea Area, int Start, int Count);
 public sealed class SlaveDevice
 {
     private readonly object sync = new();
+    private int eventCount;
+    internal ushort EventCount => unchecked((ushort)Volatile.Read(ref eventCount));
+    internal void RecordCompletedEvent() => Interlocked.Increment(ref eventCount);
     private readonly Dictionary<ModbusArea, Segment[]> segments;
     private sealed record Segment(AreaBlock Block, ushort[] Data, AccessMode[] Access);
     public byte UnitId { get; }
@@ -150,6 +153,25 @@ public sealed class SlaveDevice
         lock (sync) data.CopyTo(segment.Data.AsSpan(offset));
         Changed?.Invoke(new(area, start, data.Length));
         return true;
+    }
+
+    internal bool MaskWrite(int address, ushort andMask, ushort orMask)
+    {
+        lock (sync)
+        {
+            if (!TryRead(ModbusArea.HoldingRegisters, address, 1, out var words, local: true)) return false;
+            return TryWrite(ModbusArea.HoldingRegisters, address, [(ushort)((words[0] & andMask) | (orMask & ~andMask))]);
+        }
+    }
+
+    internal bool WriteThenRead(int writeStart, ushort[] values, int readStart, int count, out ushort[] result)
+    {
+        lock (sync)
+        {
+            if (!TryRead(ModbusArea.HoldingRegisters, readStart, count, out result) ||
+                !TryWrite(ModbusArea.HoldingRegisters, writeStart, values)) return false;
+            return TryRead(ModbusArea.HoldingRegisters, readStart, count, out result);
+        }
     }
 
     public ushort[][] Snapshot()

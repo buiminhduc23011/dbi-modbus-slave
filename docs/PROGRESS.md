@@ -47,7 +47,7 @@
 
 ### Phase B — P1 parity (chỉ sau khi Phase A xong)
 
-- [ ] **B1 — FC P1**: 08 diagnostics, 0B, 11, 16, 17, 2B/0E — golden vector + negative test cho từng cái.
+- [x] **B1 — FC P1**: 08 diagnostics, 0B, 11, 16, 17, 2B/0E — golden vector + negative test cho từng cái.
 - [ ] **B2 — UDP / RTU-over-UDP / IPv6**: T5, T7, T8.
 - [x] **B3 — Simulation engine**: S1–S7 (increment, random có seed, ramp/sine/square, toggle, per-cell, write behavior).
 - [x] **B4 — Fault engine**: F1–F9 (delay async, drop, corrupt, duplicate, disconnect after N, silent, probability, rule engine).
@@ -73,12 +73,11 @@
 ## Known issues (còn lại)
 
 - **A8**: serial RTU/ASCII chưa có (cần `System.IO.Ports`, t1.5/t3.5, RTS, echo removal). Profile serial hiện chỉ start-fail với thông báo rõ.
-- **B1**: FC 08/11/17/22/23 chưa dispatch (chỉ hiển thị tên trong traffic).
 - **A9/B2**: interop pymodbus/mbpoll/Modbus Poll và IPv6 chưa test.
 
 ## Next
 
-- Tiếp theo theo thứ tự của brief: P4/B1 function codes, P5/A8 serial, P6/A9 interop.
+- Tiếp theo theo thứ tự của brief: P5/A8 serial, P6/A9 interop.
 - Lệnh kiểm tra: `dotnet build DBI.ModbusSlave.sln -c Debug`, `dotnet test DBI.ModbusSlave.sln -c Debug --no-build`, `build/agent-check.ps1`.
 - Smoke UI: `src\DBI.ModbusSlave.App\bin\Debug\net8.0-windows\DBI.ModbusSlave.App.exe --smoke` (exit 0, log tại `%LOCALAPPDATA%\DBI\Modbus Slave\logs\startup.log`).
 
@@ -155,3 +154,8 @@ P2 verification: 121 tests passed, Debug/Release 0 warnings/errors, smoke exit 0
 
 P3 — Simulation runs while the host is Running, at each target’s intervalMs (minimum 50). The grid highlights simulated values and shows their interval in the tooltip. A master write remains visible until the next sample. It does not reset oscillator phase, ramp or RNG. Manual targets retain writes. Restart captures current values and resets phase and seeds.
 P3 verification: 133 tests passed, Debug/Release 0 warnings/errors, smoke exit 0. Next P4.
+
+P4 — FC07, FC08 Return Query Data, FC0B, FC11, FC16, FC17 and FC2B/0E are available on the host. FC17 validates both ranges and writes before reading under the device lock.
+
+P3 commit 94562af, 133 tests passed, smoke exit 0.
+P4 verification: 154 tests passed, Debug/Release 0 warnings/errors, smoke exit 0. Next P5.

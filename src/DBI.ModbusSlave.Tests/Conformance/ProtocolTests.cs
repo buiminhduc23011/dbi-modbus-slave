@@ -29,7 +29,26 @@ public class ProtocolTests
     [InlineData("0500001234","8503")]
     [InlineData("03FFFF0002","8302")]
     [InlineData("03FFFF0001","03020000")]
-    [InlineData("07","8701")]
+    [InlineData("07","0700")]
+    [InlineData("0700","8703")]
+    [InlineData("08FFFF1234","8801")]
+    [InlineData("080000ABCD","080000ABCD")]
+    [InlineData("0B","0B00000000")]
+    [InlineData("0B00","8B03")]
+    [InlineData("11","110201FF")]
+    [InlineData("1100","9103")]
+    [InlineData("160000FF0F00F0","160000FF0F00F0")]
+    [InlineData("160900FF0F00F0","9602")]
+    [InlineData("17000000020001000102CAFE","17041234CAFE")]
+    [InlineData("17000000000001000102CAFE","9703")]
+    [InlineData("17000000010001007A02CAFE","9703")]
+    [InlineData("17000000010001000101FF","9703")]
+    [InlineData("2B0E0400","2B0E04830000010003444249")]
+    [InlineData("2B0E0380","2B0E03830000018000")]
+    [InlineData("2BFF0100","AB01")]
+    [InlineData("2B0E0208","AB02")]
+    [InlineData("2B0E0000","AB03")]
+    [InlineData("55","D501")]
     [InlineData("","8001")]
     [InlineData("03","8303")]
     public void Golden(string input, string expected) =>
@@ -53,6 +72,33 @@ public class ProtocolTests
             if (count == 0 || count > max) Assert.Equal(new byte[] { (byte)(function | 128), 3 }, result);
             else Assert.Equal(function, result[0]);
         }
+    }
+
+    [Fact]
+    public void MaskWriteAndCounterRecordOnlySuccessfulOperations()
+    {
+        var device = Device();
+        PduDispatcher.Dispatch(device, Convert.FromHexString("160000FF0F00F0"));
+        Assert.Equal("030212F4", Convert.ToHexString(PduDispatcher.Dispatch(device, [3,0,0,0,1])));
+        PduDispatcher.Dispatch(device, [3]);
+        Assert.Equal("0B00000002", Convert.ToHexString(PduDispatcher.Dispatch(device, [11])));
+    }
+
+    [Fact]
+    public void IdentificationPagesResumeAtNextObject()
+    {
+        var device = new SlaveDevice(1, new string('A', 244), []);
+        var basic = PduDispatcher.Dispatch(device, [43,14,1,0]);
+        Assert.Equal(3, basic[6]);
+        var page = PduDispatcher.Dispatch(device, [43,14,2,0]);
+        Assert.Equal(255, page[4]);
+        Assert.Equal(5, page[5]);
+        var next = PduDispatcher.Dispatch(device, [43,14,2,page[5]]);
+        Assert.Equal(253, next.Length);
+        Assert.Equal(6, next[5]);
+        var final = PduDispatcher.Dispatch(device, [43,14,2,next[5]]);
+        Assert.Equal(0, final[4]);
+        Assert.Equal(0, final[5]);
     }
 
     [Fact]

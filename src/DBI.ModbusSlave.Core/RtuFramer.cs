@@ -19,7 +19,8 @@ public static class RtuFramer
         int total = function switch
         {
             1 or 2 or 3 or 4 or 5 or 6 or 8 => 8,
-            11 => 4,
+            7 or 11 or 17 => 4,
+            43 => 7,
             15 or 16 => -1,
             22 => 10,
             23 => -1,
