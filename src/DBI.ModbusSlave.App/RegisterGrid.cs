@@ -23,6 +23,7 @@ internal sealed class RegisterGrid : UserControl
     private SlaveDevice? device;
     private ModbusArea area;
     private bool refreshing;
+    private object? editStartValue;
 
     internal void CommitEdit() => grid.EndEdit();
 
@@ -42,6 +43,7 @@ internal sealed class RegisterGrid : UserControl
         grid.RowTemplate.Height = 22;
         grid.BackgroundColor = SystemColors.Window;
         grid.EditMode = DataGridViewEditMode.EditOnEnter;
+        grid.CellBeginEdit += (_, e) => editStartValue = grid[e.ColumnIndex, e.RowIndex].Value;
         grid.CellEndEdit += OnCellEndEdit;
         grid.CellValueChanged += OnCellValueChanged;
         grid.KeyDown += OnKeyDown;
@@ -265,6 +267,7 @@ internal sealed class RegisterGrid : UserControl
         var info = rows[e.RowIndex];
         if (info.IsBit || info.Continuation) return;
         object? value = grid.Rows[e.RowIndex].Cells[ValueColumn].Value;
+        if (Equals(value, editStartValue)) return;
         if (info.Definition is not null)
         {
             if (!decimal.TryParse(value?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out decimal engineering))

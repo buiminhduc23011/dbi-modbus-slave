@@ -15,7 +15,7 @@
 |---|---|
 | Phase 0 | DONE — solution, Core PDU, conformance tests, WinForms shell, CLI shell, installer script |
 | `dotnet build` | pass (0 warnings, 0 errors) |
-| `dotnet test` | 158 passed, 0 failed |
+| `dotnet test` | 163 passed, 0 failed |
 | Transport | TCP, UDP, RTU-over-TCP, RTU-over-UDP; max clients, idle timeout, port 0, partial read, per-connection ordering |
 | UI | device tree + 4 area grids + direct edit + Start/Stop + status bar + traffic (filter/pause/copy/CSV) + statistics + profile I/O + device manager + connection settings |
 | CLI | version + run profile.json (network and serial) |
@@ -169,3 +169,6 @@ P6 — IPv6 loopback tests cover TCP and UDP. Run build/test-interop.py after a 
 
 P1.5 commit 735a373 passed 113 tests and smoke. P5 commit d5ff0bc passed 156 tests and smoke. PyModbus 3.11.4 independent master passed all requested checks.
 P6 verification: 158 tests passed, Debug/Release 0 warnings/errors, smoke exit 0. Next hardware/DPI checks (HANDOFF.md).
+P1.1 audit verification: 163 tests passed, Debug/Release 0 warnings/errors, smoke exit 0. Next hardware/DPI checks (HANDOFF.md).
+
+P6 commit 38966c7 passed 158 tests and smoke. Workspace review added explicit save, discard and cancel buttons, with tests for canceled/failed saves, concurrent writes and unattended mode. The smoke log samples counters after the host finishes sending.

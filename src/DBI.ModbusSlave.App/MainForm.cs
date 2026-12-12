@@ -58,19 +58,30 @@ internal sealed partial class MainForm : Form
     private sealed record AreaSelection(SlaveDevice Device, ModbusArea Area);
 
     private readonly bool smoke;
-    private long revision;
-    private long savedRevision;
+    private readonly WorkspaceChanges changes = new();
 
-    private void OnDataChanged(DataChange change) => Interlocked.Increment(ref revision);
+    private void OnDataChanged(DataChange change) => changes.MarkChanged();
 
     private bool ConfirmReplacement()
     {
         foreach (var grid in new[] { gridCoils, gridDiscrete, gridHolding, gridInput })
             grid.CommitEdit();
-        if (smoke || savedRevision == Interlocked.Read(ref revision)) return true;
-        var choice = MessageBox.Show(this, "Save changes to the workspace before continuing?",
-            "Unsaved changes", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
-        return choice == DialogResult.No || choice == DialogResult.Yes && SaveWorkspace(false);
+        return changes.CanReplace(smoke, AskWorkspaceChoice, () => SaveWorkspace(false));
+    }
+
+    private WorkspaceChoice AskWorkspaceChoice()
+    {
+        var save = new TaskDialogButton("Save");
+        var discard = new TaskDialogButton("Don't Save");
+        var selected = TaskDialog.ShowDialog(this, new TaskDialogPage
+        {
+            Caption = "Unsaved workspace changes",
+            Heading = "Save changes to the workspace before continuing?",
+            Buttons = { save, discard, TaskDialogButton.Cancel },
+            AllowCancel = true
+        });
+        return selected == save ? WorkspaceChoice.Save :
+            selected == discard ? WorkspaceChoice.Discard : WorkspaceChoice.Cancel;
     }
 
     internal MainForm(bool smoke = false)
@@ -281,8 +292,8 @@ internal sealed partial class MainForm : Form
         foreach (var device in devices) device.Changed -= OnDataChanged;
         devices = created.ToList();
         foreach (var device in devices) device.Changed += OnDataChanged;
-        if (replace) savedRevision = Interlocked.Read(ref revision);
-        else if (restart) Interlocked.Increment(ref revision);
+        if (replace) changes.MarkSaved(changes.Revision);
+        else if (restart) changes.MarkChanged();
         host = new ModbusServerHost(devices, options);
         host.Traffic += OnTraffic;
         host.StateChanged += OnHostStateChanged;
@@ -555,9 +566,9 @@ internal sealed partial class MainForm : Form
         try
         {
             var (unit, area) = CaptureSelection();
-            long capturedRevision = Interlocked.Read(ref revision);
+            long capturedRevision = changes.Revision;
             WorkspaceFile.Save(path, WorkspaceFile.Capture(profile, devices, unit, area));
-            savedRevision = capturedRevision;
+            changes.MarkSaved(capturedRevision);
             workspacePath = path;
             RecentFiles.Add(path, "recent-workspaces");
             RebuildRecentMenu();
@@ -812,7 +823,7 @@ internal sealed partial class MainForm : Form
 
     internal string SmokeWorkspace()
     {
-        Interlocked.Increment(ref revision);
+        changes.MarkChanged();
         if (!ConfirmReplacement()) throw new InvalidOperationException("Smoke workspace guard failed.");
         string path = Path.Combine(Path.GetTempPath(), "dbi-modbus-slave-smoke-" + Guid.NewGuid().ToString("N") + ".dbislave");
         try
@@ -858,8 +869,8 @@ internal sealed partial class MainForm : Form
                 if (read <= 0) break;
                 offset += read;
             }
-            ServerStatistics stats = host.GetStatistics();
             host.StopAsync().GetAwaiter().GetResult();
+            ServerStatistics stats = host.GetStatistics();
             return $"port={port} reply={Convert.ToHexString(reply)} requests={stats.Requests} responses={stats.Responses}";
         }
         catch (Exception ex)
