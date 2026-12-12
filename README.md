@@ -109,3 +109,5 @@ P1.1 — New/Open/Demo/Exit hỏi lưu workspace khi có thay đổi dữ liệu
 P1.2 — Profile validation reports the initial value path for non-finite float32/float64 conversions.
 
 P1.3 — MBAP TCP/UDP routes unit 0 through the configured unit policy. An unresolved unit 0 returns gateway exception 0x0B.
+
+P1.4 — Traffic displays Get Comm Event Counter for 0x0B and Report Server ID for 0x11.

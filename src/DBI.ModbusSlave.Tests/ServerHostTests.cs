@@ -64,6 +64,16 @@ public class ServerHostTests
         Assert.Equal(expected, Convert.ToHexString(reply));
     }
 
+    [Theory]
+    [InlineData(0x08, "Diagnostics")]
+    [InlineData(0x0B, "Get Comm Event Counter")]
+    [InlineData(0x11, "Report Server ID")]
+    [InlineData(0x16, "Mask Write Register")]
+    [InlineData(0x17, "Read/Write Multiple Registers")]
+    [InlineData(0x2B, "Read Device Identification")]
+    public void TrafficNamesUseWireFunctionCode(byte function, string name) =>
+        Assert.Equal(name, ModbusFunctions.Name(function));
+
     [Fact]
     public async Task TcpRoundTripPreservesTransactionAndCounts()
     {

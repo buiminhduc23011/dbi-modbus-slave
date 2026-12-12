@@ -80,7 +80,7 @@ public static class ModbusFunctions
         5 => "Write Single Coil",
         6 => "Write Single Register",
         8 => "Diagnostics",
-        11 => "Report Server ID",
+        11 => "Get Comm Event Counter",
         15 => "Write Multiple Coils",
         16 => "Write Multiple Registers",
         17 => "Report Server ID",

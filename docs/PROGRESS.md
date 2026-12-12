@@ -142,3 +142,6 @@ P1.2 verification: 105 tests passed, Debug/Release 0 warnings/errors, smoke exit
 
 P1.3 — MBAP TCP/UDP routes unit 0 through the configured unit policy. An unresolved unit 0 returns gateway exception 0x0B.
 P1.3 verification: 107 tests passed, Debug/Release 0 warnings/errors, smoke exit 0. Next P1.4.
+
+P1.4 — Traffic displays Get Comm Event Counter for 0x0B and Report Server ID for 0x11.
+P1.4 verification: 113 tests passed, Debug/Release 0 warnings/errors, smoke exit 0. Next P1.5.
