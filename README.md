@@ -2,8 +2,6 @@
 
 Tài liệu nghiên cứu và đặc tả để xây dựng **DBI Modbus Slave** — trình giả lập Modbus **server/slave** đa thiết bị trên **Windows desktop .NET 8**, cùng định hướng protocol với **DBI Modbus Poll**.
 
-Repo này là **docs-first**: toàn bộ yêu cầu, ma trận parity, đặc tả protocol và tiêu chí nghiệm thu được chốt trước khi scaffold code.
-
 ## Mục tiêu
 
 - Giả lập **nhiều slave/server** cùng lúc (tối thiểu 100 unit ID), mỗi thiết bị có không gian dữ liệu riêng.
@@ -29,19 +27,8 @@ Repo này là **docs-first**: toàn bộ yêu cầu, ma trận parity, đặc t�
 
 | Tài liệu | Mô tả |
 |---|---|
-| [`docs/requirements-detailed.md`](docs/requirements-detailed.md) | **Yêu cầu chi tiết binding**: FR/AR/NFR, acceptance criteria, data contract, UI spec, error matrix, test plan, packaging |
-| [`docs/modbus-slave-research.md`](docs/modbus-slave-research.md) | Khảo sát Modbus slave, benchmark Witte Modbus Slave, công cụ open-source, khoảng trống thị trường |
-| [`docs/modbus-slave-parity-matrix.md`](docs/modbus-slave-parity-matrix.md) | Ma trận tính năng P0/P1/P2 kèm hành vi yêu cầu và trạng thái |
-| [`docs/dbi-modbus-slave-spec.md`](docs/dbi-modbus-slave-spec.md) | Đặc tả chi tiết: phạm vi, kiến trúc, dữ liệu, transport, protocol, UI, FR/NFR, nghiệm thu, roadmap |
-| [`docs/protocol-conformance.md`](docs/protocol-conformance.md) | Chuẩn tham chiếu: frame format, giới hạn FC, exception, timing, checklist chống lỗi |
-| [`docs/AGENT-PROMPT.md`](docs/AGENT-PROMPT.md) | **Prompt copy-paste** giao agent triển khai Phase 0 + Phase 1, kèm checkpoint và DoD |
-| [`docs/IMPLEMENTATION-PROMPT.md`](docs/IMPLEMENTATION-PROMPT.md) | Brief giao việc ngắn: mục tiêu, quyết định, Phase 0, quy tắc code, DoD |
-| [`docs/IMPLEMENTATION-PROMPT-AUTONOMOUS.md`](docs/IMPLEMENTATION-PROMPT-AUTONOMOUS.md) | Prompt chạy dài: agent tự triển khai Phase A/B tới DONE, không dừng giữa đường, resume qua `PROGRESS.md` |
-| [`docs/PROGRESS.md`](docs/PROGRESS.md) | File trạng thái/backlog để agent resume sau mỗi session; cập nhật sau từng item |
-| [`samples/clean-slave.json`](samples/clean-slave.json) | Profile mặc định: 2 unit, dữ liệu ổn định, không simulation/fault, auto-start |
+| [`samples/clean-slave.json`](samples/clean-slave.json) | Profile mẫu: 2 unit, dữ liệu ổn định, không simulation/fault, auto-start |
 | [`samples/demo-energy-meter.json`](samples/demo-energy-meter.json) | Profile demo showcase: simulation + fault injection |
-| [`docs/templates/device-profile.example.json`](docs/templates/device-profile.example.json) | Profile nhiều thiết bị mẫu: transport, data area, value, simulation, fault |
-| [`docs/templates/register-map.example.csv`](docs/templates/register-map.example.csv) | Register map CSV mẫu |
 
 ## Quy ước kế thừa từ DBI Modbus Poll
 
@@ -66,7 +53,7 @@ Sau khi kiểm tra lại repo `dbi-modbus-poll`, các quy ước sau được đ
   powershell -ExecutionPolicy Bypass -File build/build-installer.ps1
   ```
 
-  Tùy chọn: `-Version 0.1.0`, `-Configuration Debug`, `-Runtime win-x64`, `-SkipTests`, `-SkipInstaller`.
+  Tùy chọn: `-Version 0.1.1`, `-Configuration Debug`, `-Runtime win-x64`, `-SkipTests`, `-SkipInstaller`.
 
 - **Output dự kiến:**
 
@@ -88,21 +75,17 @@ dbi-modbus-slave/
 │  ├─ DBI.ModbusSlave.Cli/         net8.0, headless
 │  ├─ DBI.ModbusSlave.Automation/  COM interop
 │  └─ DBI.ModbusSlave.Tests/       unit, integration, conformance, fuzz
-├─ docs/
 ├─ samples/
 └─ README.md
 ```
 
 ## Trạng thái
 
-- **Phiên bản tài liệu:** 0.2 (Baseline — requirements + agent prompt)
-- **Ngày:** 12/12/2026
 - **Nền tảng:** Windows 10/11 x64 cho UI; Linux x64 cho Core/CLI
 - **Runtime:** .NET 8
 - **UI:** WinForms .NET 8
-- **Code:** Phase A/B đã có Core transport (TCP/UDP/RTU-over-TCP/RTU-over-UDP/serial RTU/ASCII), protocol PDU, profile JSON + validation, register map CSV, workspace `.dbislave` (atomic + backup), ServerHost thống kê, và app WinForms theo mô hình **MDI data window** kiểu Modbus Slave: không còn cây Devices/panel dock dưới, lệnh device dùng cửa sổ đang active (mở picker khi chưa có cửa sổ), traffic/statistics/log nằm trong cửa sổ MDI riêng, nhiều cửa sổ dữ liệu độc lập với dòng trạng thái Tx/Err/ID/function, cột Address/Alias/Value/Format, tìm/goto, F8 slave definition, Ctrl+E device definition, print/print preview, font, PLC base 1, địa chỉ 6 chữ số, address-in-cell, ẩn cột alias, menu File/Edit/Connection/Setup/Display/Functions/Window/Help, toolbar, sửa trực tiếp, copy/paste TSV, listen-only, block editor nhiều block/area, simulation/fault rule editor, profile/CSV/workspace I/O và lưu/khôi phục danh sách cửa sổ trong workspace. Mặc định mở profile sạch `samples/clean-slave.json` và tự start server nếu `transport.autoStart` bật. Chạy `dotnet test` từ thư mục gốc.
+- **Code:** Phase A/B đã có Core transport (TCP/UDP/RTU-over-TCP/RTU-over-UDP/serial RTU/ASCII), protocol PDU, profile JSON + validation, register map CSV, workspace `.dbislave` (atomic + backup), ServerHost thống kê, và app WinForms theo mô hình **MDI data window** kiểu Modbus Slave: không còn cây Devices/panel dock dưới, lệnh device dùng cửa sổ đang active (mở picker khi chưa có cửa sổ), traffic/statistics/log nằm trong cửa sổ MDI riêng, nhiều cửa sổ dữ liệu độc lập với dòng trạng thái Tx/Err/ID/function, cột Address/Alias/Value/Format, tìm/goto, F8 slave definition, Ctrl+E device definition, print/print preview, font, PLC base 1, địa chỉ 6 chữ số, address-in-cell, ẩn cột alias, menu File/Edit/Connection/Setup/Display/Functions/Window/Help, toolbar, sửa trực tiếp, copy/paste TSV, listen-only, block editor nhiều block/area, simulation/fault rule editor, profile/CSV/workspace I/O và lưu/khôi phục danh sách cửa sổ trong workspace. Mặc định mở workspace trống với 10 thanh ghi hiển thị và tự start server nếu `transport.autoStart` bật. Chạy `dotnet test` từ thư mục gốc.
 - **Smoke UI:** `src\DBI.ModbusSlave.App\bin\Debug\net8.0-windows\DBI.ModbusSlave.App.exe --smoke` → exit 0; log tại `%LOCALAPPDATA%\DBI\Modbus Slave\logs\startup.log`.
-- **Tiến độ:** xem [`docs/PROGRESS.md`](docs/PROGRESS.md); kiểm tra tự động bằng `powershell -ExecutionPolicy Bypass -File build/agent-check.ps1` (exit 1 = còn việc, exit 0 = DONE).
 
 > Tài liệu không sao chép mã nguồn hay tài sản của Witte Software; chỉ mô tả hành vi chức năng để triển khai sản phẩm độc lập của DBI.
 

@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <Company>Data Bridge Industrial (DBI)</Company>
     <Product>DBI Modbus Slave</Product>
     <Authors>DBI</Authors>

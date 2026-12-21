@@ -351,10 +351,10 @@ internal sealed partial class MainForm : Form
     {
         try
         {
-            DeviceProfile initial = Samples.LoadDefault();
+            DeviceProfile initial = Samples.CreateBlank("Untitled");
             if (smoke) initial.Transport.Port = 0;
             await ApplyProfileAsync(initial, null, restart: false);
-            SetHint("Clean slave profile loaded. Start is available from Connection; auto-start is enabled by default.");
+            SetHint("New blank workspace created.");
             if (profile.Transport.AutoStart) await StartServerAsync(quiet: smoke);
         }
         catch (Exception ex)
@@ -439,7 +439,8 @@ internal sealed partial class MainForm : Form
             ? ModbusArea.HoldingRegisters
             : device.Areas.Select(block => block.Area).DefaultIfEmpty(ModbusArea.HoldingRegisters).Min();
         var block = device.Areas.Where(item => item.Area == area).OrderBy(item => item.Start).FirstOrDefault();
-        OpenDataWindow(device, area, block?.Start ?? 0, Math.Min(block?.Length ?? 100, 100), defaultFormat);
+        int quantity = Math.Min(block?.Length ?? NewWindowDialog.DefaultQuantity, NewWindowDialog.DefaultQuantity);
+        OpenDataWindow(device, area, block?.Start ?? 0, quantity, defaultFormat);
     }
 
     private void OpenNewWindow()
@@ -1088,6 +1089,8 @@ internal sealed partial class MainForm : Form
 
     internal string SmokeWorkspace()
     {
+        if (profile.Devices.Single().Values.Count != 0 || MdiChildren.OfType<DataWindow>().Single().Quantity != 10)
+            throw new InvalidOperationException("Expected a blank workspace with 10 visible registers.");
         changes.MarkChanged();
         if (!ConfirmReplacement()) throw new InvalidOperationException("Smoke workspace guard failed.");
         string path = Path.Combine(Path.GetTempPath(), "dbi-modbus-slave-smoke-" + Guid.NewGuid().ToString("N") + ".dbislave");

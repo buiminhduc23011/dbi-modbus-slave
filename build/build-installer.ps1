@@ -32,7 +32,8 @@ try {
             }
         }
         if (!$compiler) { throw 'ISCC.exe not found. Install Inno Setup 6/7 or use -SkipInstaller.' }
-        & $compiler "/DProductVersion=$Version" "/DTargetRuntime=$Runtime" installer/DBI.ModbusSlave.iss
+        $numericVersion = ($Version -split '[-+]')[0]
+        & $compiler "/DProductVersion=$Version" "/DNumericVersion=$numericVersion" "/DTargetRuntime=$Runtime" installer/DBI.ModbusSlave.iss
         if ($LASTEXITCODE) { throw 'Installer compilation failed.' }
     }
 } finally { Pop-Location }

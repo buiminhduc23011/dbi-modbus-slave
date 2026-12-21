@@ -2,6 +2,8 @@
 AppId={{411A641A-FCF4-44A2-88A2-EF8BB64AF2BD}
 AppName=DBI Modbus Slave
 AppVersion={#ProductVersion}
+VersionInfoVersion={#NumericVersion}
+VersionInfoProductVersion={#NumericVersion}
 AppPublisher=DBI
 AppPublisherURL=https://dbivn.com/
 DefaultDirName={autopf}\DBI Modbus Slave

@@ -40,9 +40,10 @@ static class Program
                 Log("Smoke", null, "OK " + form.SmokeSummary());
                 Log("Smoke", null, form.SmokeWorkspace());
                 string roundTrip = form.SmokeRoundTrip();
-                Log("Smoke", roundTrip.Contains("reply=00420000000701030443668000", StringComparison.Ordinal) ? null : new InvalidOperationException("Round-trip failed."), roundTrip);
-                return roundTrip.StartsWith("port=", StringComparison.Ordinal) &&
-                       roundTrip.Contains("reply=00420000000701030443668000", StringComparison.Ordinal) ? 0 : 1;
+                bool passed = roundTrip.StartsWith("port=", StringComparison.Ordinal) &&
+                              roundTrip.Contains("reply=00420000000701030400000000", StringComparison.Ordinal);
+                Log("Smoke", passed ? null : new InvalidOperationException("Round-trip failed."), roundTrip);
+                return passed ? 0 : 1;
             }
             catch (Exception ex)
             {

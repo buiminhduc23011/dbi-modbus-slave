@@ -6,6 +6,8 @@ internal sealed record WindowRequest(SlaveDevice Device, ModbusArea Area, int St
 
 internal static class NewWindowDialog
 {
+    internal const int DefaultQuantity = 10;
+
     private sealed record UnitItem(SlaveDevice Device)
     {
         public override string ToString() => $"{Device.UnitId}: {Device.Name}";
@@ -36,7 +38,7 @@ internal static class NewWindowDialog
         function.SelectedItem = function.Items.Cast<AreaItem>().FirstOrDefault(item => item.Area == (current?.Area ?? selectedArea))
             ?? function.Items.Cast<AreaItem>().FirstOrDefault();
         var start = new NumericUpDown { Minimum = 0, Maximum = 65535, Width = 150 };
-        var quantity = new NumericUpDown { Minimum = 1, Maximum = 65536, Width = 150 };
+        var quantity = new NumericUpDown { Minimum = 1, Maximum = 65536, Value = DefaultQuantity, Width = 150 };
         var format = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 240 };
         foreach (var (value, label) in Formats) format.Items.Add(new FormatItem(value, label));
         format.SelectedItem = format.Items.Cast<FormatItem>()

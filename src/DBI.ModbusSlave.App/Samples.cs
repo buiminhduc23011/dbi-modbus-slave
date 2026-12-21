@@ -5,15 +5,7 @@ namespace DBI.ModbusSlave.App;
 
 internal static class Samples
 {
-    private const string DefaultName = "DBI.ModbusSlave.App.clean-slave.json";
     private const string DemoName = "DBI.ModbusSlave.App.demo-energy-meter.json";
-
-    /// <summary>Stable profile used on first run: no simulation and no fault injection.</summary>
-    public static DeviceProfile LoadDefault()
-    {
-        DeviceProfile? profile = LoadEmbedded(DefaultName);
-        return profile ?? CreateBlank("Clean slave");
-    }
 
     /// <summary>Showcase profile with simulation and fault rules.</summary>
     public static DeviceProfile LoadDemo()
