@@ -1,11 +1,3 @@
-<p align="center">
-  <img src="docs/images/hero.svg" alt="dbi-modbus-slave" width="100%">
-</p>
-
-<p align="center"><img alt="Windows · Linux" src="https://img.shields.io/badge/Windows%20·%20Linux-0078D4?style=for-the-badge"> <img alt=".NET 8" src="https://img.shields.io/badge/.NET%208-512BD4?style=for-the-badge&logo=dotnet&logoColor=white"> <img alt="Modbus Server Simulator" src="https://img.shields.io/badge/Modbus%20Server%20Simulator-7C3AED?style=for-the-badge"> <img alt="Headless CLI" src="https://img.shields.io/badge/Headless%20CLI-059669?style=for-the-badge"></p>
-
----
-
 # DBI Modbus Slave
 
 **Trình giả lập Modbus server/slave đa thiết bị cho Windows và Linux: dựng hàng chục unit ID, mô phỏng giá trị, tiêm lỗi và soi traffic để kiểm thử master Modbus.**
