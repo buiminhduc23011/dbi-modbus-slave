@@ -1,8 +1,22 @@
+<p align="center">
+  <img src="docs/images/hero.svg" alt="dbi-modbus-slave" width="100%">
+</p>
+
+<p align="center"><img alt="Windows · Linux" src="https://img.shields.io/badge/Windows%20·%20Linux-0078D4?style=for-the-badge"> <img alt=".NET 8" src="https://img.shields.io/badge/.NET%208-512BD4?style=for-the-badge&logo=dotnet&logoColor=white"> <img alt="Modbus Server Simulator" src="https://img.shields.io/badge/Modbus%20Server%20Simulator-7C3AED?style=for-the-badge"> <img alt="Headless CLI" src="https://img.shields.io/badge/Headless%20CLI-059669?style=for-the-badge"></p>
+
+---
+
 # DBI Modbus Slave
 
 **Trình giả lập Modbus server/slave đa thiết bị cho Windows và Linux: dựng hàng chục unit ID, mô phỏng giá trị, tiêm lỗi và soi traffic để kiểm thử master Modbus.**
 
 DBI Modbus Slave dành cho lập trình viên và kỹ sư đang phát triển master/SCADA/gateway Modbus. Ứng dụng mô phỏng nhiều thiết bị Modbus độc lập trên một tiến trình, hỗ trợ transport thực tế lẫn mô phỏng, có giao diện MDI theo phong cách Modbus Slave và CLI headless chạy trên Linux/Docker cho CI.
+
+## Giao diện
+
+<p align="center"><img src="docs/images/modbus-slave-ui.jpg" alt="DBI Modbus Slave — cửa sổ dữ liệu và traffic monitor" width="100%"></p>
+
+<p align="center"><em>DBI Modbus Slave — cửa sổ dữ liệu và traffic monitor</em></p>
 
 ## Tính năng nổi bật
 
